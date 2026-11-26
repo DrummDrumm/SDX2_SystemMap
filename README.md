@@ -176,7 +176,7 @@ Everything is kept in `%AppData%\SpaceEngineers\Storage\SDX2_SystemMap.ini` (the
   panel's last limits; the first pair of caps is the burn);
 - `PreviewLeft`, `PreviewSize` (0.5–1.5);
 - `FixSpeedometer` (on): the HUD speed dial shows Flip and Burn's real speed, so it doesn't flicker to 150 m/s;
-- `Pip`, `PipCorner` (`TR`, `TL`, `BR`, `BL`), `PipSize` (0.5–2): the pinned picture-in-picture map (Alt+M, Q in the full map);
+- `Pip`, `PipCorner` (`TR`, `TL`, `BR`, `BL`), `PipSize` (0.5–2), `PipThirdPerson` (off; on = the pinned map hides in first person): the pinned picture-in-picture map (Alt+M, Q in the full map);
 - `SecondScreen` (off), `SecondScreenMonitor` (0 = auto, else screen 1, 2...), `SecondScreenLast` (the monitor the
   window was last moved to: it opens there again), `KeySecondScreen` (`Ctrl+Alt+M`): the map on a second screen;
   while it fills its monitor it leaves a strip free for Protogen Systems Damage Control's second screen, when that

@@ -21,6 +21,8 @@ public sealed class MapSnapshot
     /// <summary>The way your cockpit (or you) face.</summary>
     public V3 ShipFwd;
     public bool InCockpit;
+    /// <summary>The game's camera is in first person.</summary>
+    public bool FirstPerson;
     /// <summary>Your faction's tag ("" = none) and the ship's SDX2 core class (Skiff with no core; "" = not a grid): the map's short name.</summary>
     public string FactionTag = "", ShipClass = "";
 

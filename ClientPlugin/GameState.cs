@@ -21,8 +21,9 @@ internal static class GameState
     public static void Fill(MapSnapshot s, double now)
     {
         var session = MySession.Static;
-        s.HasShip = false; s.InCockpit = false; s.CharacterId = 0; s.Dead = false;
+        s.HasShip = false; s.InCockpit = false; s.FirstPerson = false; s.CharacterId = 0; s.Dead = false;
         if (session == null) return;
+        try { s.FirstPerson = session.CameraController?.IsInFirstPersonView ?? false; } catch { }
         var me = session.LocalCharacter;
         if (me != null) { s.CharacterId = me.EntityId; s.Dead = me.IsDead; }
         var controlled = session.ControlledEntity;

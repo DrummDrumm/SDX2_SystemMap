@@ -96,6 +96,8 @@ public sealed class MapSettings
     public string PipCorner = "TR";
     /// <summary>PiP size factor (0.5 to 2).</summary>
     public float PipSize = 1f;
+    /// <summary>The pinned map is shown in third person only (hidden while the camera is in first person).</summary>
+    public bool PipThirdPerson;
     /// <summary>Within the set range (up to 30 km) of the route's destination, a live view of it from your ship comes up in a corner.</summary>
     public bool DestView = true;
     /// <summary>The destination view's corner (it takes the other side when the pinned map is in the same one) and size factor (0.5 to 2).</summary>
@@ -188,6 +190,7 @@ public sealed class MapSettings
                     case "BurnGuide": s.BurnGuide = B(v, true); break;
                     case "HideCrosshair": s.HideCrosshair = B(v, false); break;
                     case "PipCorner": s.PipCorner = SideLayout.Corner(v) ?? "TR"; break;
+                    case "PipThirdPerson": s.PipThirdPerson = B(v, false); break;
                     case "PipSize": s.PipSize = (float)D(v, 1); break;
                     case "DestView": s.DestView = B(v, true); break;
                     case "DestViewCorner": s.DestViewCorner = SideLayout.Corner(v) ?? "TL"; break;
@@ -275,7 +278,7 @@ public sealed class MapSettings
         L("KeyMap", KeyMap); L("KeyAutopilot", KeyAutopilot); L("KeyPin", KeyPin); L("KeySteer", KeySteer); L("KeySettings", KeySettings); L("KeyCursor", KeyCursor); L("KeyPanel", KeyPanel); L("KeySecondScreen", KeySecondScreen); L("PanelRight", PanelRight);
         L("SecondScreen", SecondScreen); L("SecondScreenMonitor", SecondScreenMonitor); L("SecondScreenLast", SecondScreenLast);
         L("OnlyInCockpit", OnlyInCockpit); L("FollowHeading", FollowHeading); L("ShipIconFromShip", ShipIconFromShip); L("ShipIconSide", ShipIconSide); L("PerShip", PerShip); L("Ultra", Ultra); L("DefaultGridKm", DefaultGridKm); L("ShowMapWithNav", ShowMapWithNav); L("KeepNavOpen", KeepNavOpen); L("PreviewLeft", PreviewLeft); L("PreviewSize", PreviewSize); L("Theme", Theme);
-        L("Pip", Pip); L("FixSpeedometer", FixSpeedometer); L("BurnGuide", BurnGuide); L("HideCrosshair", HideCrosshair); L("PipCorner", PipCorner); L("PipSize", PipSize); L("DestView", DestView); L("DestViewCorner", DestViewCorner); L("DestViewSize", DestViewSize); L("DestViewRangeKm", DestViewRangeKm); L("DestViewReplacesMap", DestViewReplacesMap); L("FeedNoise", FeedNoise); L("HudX", HudX); L("HudY", HudY); L("HudSize", HudSize);
+        L("Pip", Pip); L("FixSpeedometer", FixSpeedometer); L("BurnGuide", BurnGuide); L("HideCrosshair", HideCrosshair); L("PipCorner", PipCorner); L("PipSize", PipSize); L("PipThirdPerson", PipThirdPerson); L("DestView", DestView); L("DestViewCorner", DestViewCorner); L("DestViewSize", DestViewSize); L("DestViewRangeKm", DestViewRangeKm); L("DestViewReplacesMap", DestViewReplacesMap); L("FeedNoise", FeedNoise); L("HudX", HudX); L("HudY", HudY); L("HudSize", HudSize);
         L("AvoidBodies", AvoidBodies); L("AvoidFields", AvoidFields); L("OffsetKm", OffsetKm); L("AutopilotAutoSend", AutopilotAutoSend);
         L("ApMaxSpeed", Limits.MaxSpeed); L("ApBySignature", Limits.BySignature); L("ApParabolic", Limits.Parabolic); L("ApThrustPct", Limits.ThrustPct); L("ApConeSignatureKm", Limits.SignatureKm);
         L("ApBrakePct", Limits.BrakePct); L("ApBrakeConeSignatureKm", Limits.BrakeSignatureKm);

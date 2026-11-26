@@ -1325,9 +1325,9 @@ internal static class Program
         var st = new MapSettings { Theme = "Tachi" }; st.Save(dir);
         Check(MapSettings.Load(dir).Theme == "Tachi", "themes: saved and loaded");
         // picture-in-picture
-        var pst = new MapSettings { Pip = true, PipCorner = "BL", PipSize = 1.4f }; pst.Save(dir);
+        var pst = new MapSettings { Pip = true, PipCorner = "BL", PipSize = 1.4f, PipThirdPerson = true }; pst.Save(dir);
         var pl = MapSettings.Load(dir);
-        Check(pl.Pip && pl.PipCorner == "BL" && Math.Abs(pl.PipSize - 1.4f) < 1e-4, "pip: saved and loaded");
+        Check(pl.Pip && pl.PipCorner == "BL" && Math.Abs(pl.PipSize - 1.4f) < 1e-4 && pl.PipThirdPerson && !new MapSettings().PipThirdPerson, "pip: saved and loaded");
         { var hst = new MapSettings { HudX = 0.3f, HudY = 0.5f, HudSize = 1.4f }; hst.Save(dir); var hl = MapSettings.Load(dir);
           Check(Math.Abs(hl.HudX - 0.3f) < 1e-4 && Math.Abs(hl.HudY - 0.5f) < 1e-4 && Math.Abs(hl.HudSize - 1.4f) < 1e-4, "autopilot line: place and size saved and loaded"); }
         Check(MapScene.GridStepFor(MapScene.ShipViewDistance) == 2e6, "no route: the view round your ship has a 2000 km grid");

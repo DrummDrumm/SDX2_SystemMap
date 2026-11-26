@@ -1308,7 +1308,9 @@ internal static class SidePreview
     private static bool Pinned => Plugin.Settings.Pip || routePin;
     public static bool PinnedNow => Pinned;
     /// <summary>The pinned map is in its corner on screen now.</summary>
-    public static bool PipOnScreen => InPip && Visible;
+    public static bool PipOnScreen => InPip && Visible && !PipHidden;
+    /// <summary>The pinned map is put away for now: "Third person only" is on and the camera is in first person.</summary>
+    private static bool PipHidden => InPip && Plugin.Settings.PipThirdPerson && Snap.FirstPerson;
     public static bool InGameScreen => InGame;
     /// <summary>The preview's window this frame when it gave its place to the destination view (null when it didn't).</summary>
     public static Box? GivenUp { get; private set; }
@@ -1382,7 +1384,7 @@ internal static class SidePreview
     /// <summary>The mouse is over the preview's map (not its FOLLOW button or F&amp;B's list), with the cursor free.</summary>
     private static bool OverMap()
     {
-        if (!Visible || !cursorFree || MapScreen.IsOpen || OutOfCockpit || GivenUp != null) return false;
+        if (!Visible || PipHidden || !cursorFree || MapScreen.IsOpen || OutOfCockpit || GivenUp != null) return false;
         Mouse(out float mx, out float my);
         var full = MyGuiManager.GetFullscreenRectangle();
         return WindowBox().Contains(mx, my) && !followBox.Contains(mx, my) && !SideLayout.FnbList(full.Width, full.Height).Contains(mx, my);
@@ -1587,7 +1589,7 @@ internal static class SidePreview
         DrawAll(now, dt);
         if (!cursorFree || !(RichHudCursor.Shown || holding)) return;
         Mouse(out float cx, out float cy);
-        if ((Visible && GivenUp == null && WindowBox().Contains(cx, cy)) || panelBox.Contains(cx, cy))
+        if ((Visible && !PipHidden && GivenUp == null && WindowBox().Contains(cx, cy)) || panelBox.Contains(cx, cy))
             RichHudCursor.Draw(cx, cy, MyGuiManager.GetFullscreenRectangle().Height);
     }
 
@@ -1756,8 +1758,8 @@ internal static class SidePreview
                 AsteroidWatch.NearestOnRoute, AsteroidWatch.NearestDodged, engaged, now, Binds.Steer.Display);
 
         // the destination view may take the preview's place (the setting; not while F&B's list is open to pick from)
-        if (Visible && !navOpen && hs.DestViewReplacesMap && DestinationView.Wanted(InGame)) { GivenUp = WindowBox(); followBox = default; }
-        else if (Visible)
+        if (Visible && !PipHidden && !navOpen && hs.DestViewReplacesMap && DestinationView.Wanted(InGame)) { GivenUp = WindowBox(); followBox = default; }
+        else if (Visible && !PipHidden)
         {
             var box = WindowBox();
             bool pip = InPip;
