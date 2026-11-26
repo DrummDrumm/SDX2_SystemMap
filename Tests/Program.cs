@@ -93,6 +93,7 @@ internal static class Program
         ShipLabelSteady();
         Curves();
         Touch();
+        Estimates();
         Recorded(outDir);
 
         Console.WriteLine($"{checks - fails}/{checks} checks passed");
@@ -1792,6 +1793,36 @@ internal static class Program
         g.Up(7, 90, 350); g.Step(6.26);
         g.Down(9, 5, 5, 7); g.Step(7.01); f = g.Step(7.04);
         Check(f.NewLeft, "touch: a fresh finger presses again");
+    }
+
+    /// <summary>RouteApi's estimate: a trip through some stops, costed like the map's own route.</summary>
+    private static void Estimates()
+    {
+        var ceres = SystemData.FindWorld("Ceres").Pos; var mars = SystemData.FindWorld("Mars").Pos;
+        V3 ship = ceres + new V3(300e3, 0, 0), a = ceres + new V3(0, 0, 900e3), b = mars + new V3(0, 400e3, 0), c = ceres + new V3(-2000e3, 0, 0);
+        var like = new RouteTracker();
+        bool Est(IList<V3> stops, double extra, double water, out RouteEstimate.Result r) =>
+            RouteEstimate.Make(like, stops, ship, V3.Zero, 10, 50e3, 1e6, extra, water, 1e6, 50, out r);
+        Check(Est(new[] { a }, 0, 1e6, out var one) && one.Eta > 0 && one.Distance > 500e3 && one.Water > 0 && one.Warning == "", "estimate: one stop has a time, a distance and water");
+        Check(Est(new[] { a, b }, 0, 1e6, out var two) && two.Eta > one.Eta && two.Distance > one.Distance + 1e6, "estimate: a second stop across the system adds to both");
+        Check(Est(new[] { a, b }, 1e6, 1e6, out var heavy) && heavy.Eta > two.Eta * 1.1 && Math.Abs(heavy.Distance - two.Distance) < two.Distance * 0.01,
+            "estimate: twice the mass takes longer over the same path (" + Fmt.Time(two.Eta) + " -> " + Fmt.Time(heavy.Eta) + ")");
+        Check(Est(new[] { a, b }, 0, two.Water * 0.5, out var dry) && dry.Warning.StartsWith("Not enough water"), "estimate: too little water is said (" + dry.Warning + ")");
+        Check(Est(new[] { a, b }, 0, two.Water + 5e4, out var low) && low.Warning.StartsWith("Low water"), "estimate: nearly dry tanks are said (" + low.Warning + ")");
+        Check(!Est(new V3[0], 0, 1e6, out var none) && none.Warning != "" && double.IsNaN(none.Eta), "estimate: no stops is refused");
+        Check(!Est(new[] { a, a }, 0, 1e6, out var same) && same.Warning.Contains("same place"), "estimate: the same stop twice is refused");
+        Check(!RouteEstimate.Make(like, new[] { a }, ship, V3.Zero, 0, 50e3, 1e6, 0, 1e6, 1e6, 50, out var dead) && dead.Warning == "No working drives.", "estimate: no drives is refused");
+        var direct = RoutePath.Make("x", ship, c, V3.Zero, 10, 50e3, DetourPlanner.Plan(ship, c, "x"), 0);
+        Check(Est(new[] { c }, 0, 1e6, out var round) && Math.Abs(round.Distance - direct.Distance) < 1e3 && Math.Abs(round.Eta - direct.Eta) < 1,
+            "estimate: the same route as the map's planner (detours and all)");
+        like.AccelScale = 0.25; like.BrakeScale = 0.25;
+        Check(Est(new[] { a, b }, 0, 1e6, out var soft) && soft.Eta > two.Eta * 1.5, "estimate: the route's thrust limits are used");
+        like.AccelScale = like.BrakeScale = 1;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        for (int i = 0; i < 40; i++) Est(new[] { a + new V3(i * 1e3, 0, 0), b, c }, 0, 1e6, out _);
+        sw.Stop();
+        Check(sw.ElapsedMilliseconds < 400, "estimate: 40 three-stop trips in " + sw.ElapsedMilliseconds + " ms");
+        Console.WriteLine("estimate: 40 three-stop trips took " + sw.ElapsedMilliseconds + " ms");
     }
 
     /// <summary>The second screen records the map on the game thread and plays it back in its window: the same picture.</summary>

@@ -966,6 +966,59 @@ internal static class SidePreview
         return ok ? "Destination: " + name + ". Press N for AUTOPILOT or MANUAL." : error;
     }
 
+    /// <summary>The controlled ship's mass now (kg, with cargo); 0 when it can't be read.</summary>
+    public static double ShipMass()
+    {
+        try { var g = DriveCheck.Ship; return g == null ? 0 : Math.Max(0, g.GetCurrentMass()); } catch { return 0; }
+    }
+
+    /// <summary>RouteApi.Estimate: a trip through these stops with the Route Plan's limits; the map's route is left alone.</summary>
+    public static bool Estimate(VRageMath.Vector3D[] stops, double extraMassKg, out RouteEstimate.Result r)
+    {
+        var pts = new List<V3>();
+        if (stops != null) foreach (var s in stops) pts.Add(new V3(s.X, s.Y, s.Z));
+        double gain = Snap.Signature?.Gain ?? 4;
+        var like = new RouteTracker
+        {
+            Avoid = Tracker.Avoid, AvoidFields = Tracker.AvoidFields, Clearance = Tracker.Clearance, ArriveRadius = Tracker.ArriveRadius, Obstacles = Tracker.Obstacles,
+            AccelScale = Limits.ThrustFraction(Snap.DriveWeight, gain), BrakeScale = Limits.BrakeFraction(Snap.DriveWeight, gain), SpeedCap = Limits.MaxSpeed, Curved = Limits.Parabolic,
+        };
+        return RouteEstimate.Make(like, pts, Snap.ShipPos, Snap.ShipVel, Snap.MaxAccel, Snap.MaxSpeed, ShipMass(), extraMassKg, Snap.Water, Snap.WaterCap, Snap.WaterRate, out r);
+    }
+
+    /// <summary>RouteApi.Plan: the last stop becomes the destination, the others waypoints in order, and the full map
+    /// opens with the Route Plan.</summary>
+    public static bool PlanStops(string title, VRageMath.Vector3D[] stops, string[] names, out string warning)
+    {
+        warning = "";
+        int n = stops?.Length ?? 0;
+        if (n == 0) { warning = "No stops."; return false; }
+        if (n > RouteEstimate.MaxStops) { warning = RouteEstimate.MaxStops + " stops at most."; return false; }
+        if (AutopilotLink.Engaged(Plugin.Now)) { warning = "The autopilot is flying: stop it before setting another route."; return false; }
+        if (confirming) { warning = "Answer the pop-up first."; return false; }
+        if (!FlipAndBurnLink.Found) { warning = "Flip and Burn isn't loaded."; return false; }
+        string Name(int i) { string s = names != null && i < names.Length ? (names[i] ?? "").Trim() : ""; return s.Length > 0 ? s : "Stop " + (i + 1); }
+        var end = new V3(stops[n - 1].X, stops[n - 1].Y, stops[n - 1].Z);
+        adding = false;
+        string msg = SelectDestination(Name(n - 1), "GPS", end, null, out bool ok);
+        if (!ok) { warning = msg ?? "Flip and Burn didn't take the destination."; return false; }
+        Tracker.Update(Name(n - 1), end, Snap.HasShip, Snap.ShipPos, Snap.ShipVel, Snap.MaxAccel, Snap.MaxSpeed);
+        if (Tracker.TargetName != Name(n - 1)) { warning = "The map didn't take the destination."; return false; }
+        // (the same place picked again keeps the old route's waypoints: the route is these stops and no others)
+        if (Tracker.UserPoints.Count > 0) { Tracker.UserPoints.Clear(); Tracker.Replan(Snap.ShipPos); }
+        for (int i = 0; i < n - 1; i++)
+            if (!Tracker.AddUser(Name(i), new V3(stops[i].X, stops[i].Y, stops[i].Z)))
+                warning += (warning.Length > 0 ? " " : "") + Name(i) + " was left out (it's at the same place as another stop).";
+        Tracker.Update(Name(n - 1), end, Snap.HasShip, Snap.ShipPos, Snap.ShipVel, Snap.MaxAccel, Snap.MaxSpeed);
+        nextRoute = 0;
+        if (!Visible) { Visible = true; autoShown = true; }
+        panelDismissed = false;
+        if (!MapScreen.IsOpen) MapScreen.Open();
+        routePanel = mapPanel = true; adding = false;
+        Notify((string.IsNullOrWhiteSpace(title) ? "Route" : title.Trim()) + ": " + n + (n == 1 ? " stop" : " stops") + " to " + Name(n - 1) + ". ENGAGE AUTOPILOT or FLY MANUAL.");
+        return true;
+    }
+
     /// <summary>The destination is a point in space set from the map (so it can be dragged about).</summary>
     private static string ownTarget;
     public static bool OwnDestination(string name) => name != null && name == ownTarget && Tracker.TargetName == name;
