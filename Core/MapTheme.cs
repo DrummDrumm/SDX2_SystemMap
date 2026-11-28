@@ -13,7 +13,7 @@ public enum ThemeStyle
     /// labels, chamfered frame) with the nav HUD's lock reticle, ruler ticks and red Belt arcs, plus bearing spokes, degree ticks
     /// and gold trim.</summary>
     Naval,
-    /// <summary>Belter salvage HUD: dashed orbits with hazard marks, hexagon-framed worlds, hazard-striped bars.</summary>
+    /// <summary>Belter salvage HUD: dashed orbits with hazard marks, hexagon-framed worlds, a tick ruler over a row of lights on its panels.</summary>
     Belter,
     /// <summary>Protogen nav HUD: a lock reticle on the destination with range rings and chevrons, a crosshair through it, ruler ticks, red Belt arcs.</summary>
     Protogen,

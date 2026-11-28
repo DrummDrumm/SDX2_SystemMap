@@ -1136,7 +1136,7 @@ public sealed partial class MapScene
         Fill(new Box(view.X, view.Y + lh * 1.5f - 2 * u, view.W, 2 * u), Accent.WithAlpha(0.8f));
         if (T.Hud) for (float tx = view.X + px; tx < view.Right - px; tx += 9 * u) c.Rect(tx, view.Y + lh * 1.5f - 6 * u, 1, 4 * u, Accent.WithAlpha(0.45f));
         if (T.Style == ThemeStyle.Naval) c.Rect(view.X, view.Y + lh * 1.5f, view.W, Math.Max(1f, 1f * u), T.Trim.WithAlpha(0.7f));
-        if (T.Style == ThemeStyle.Belter) HazardStripe(view.X, view.Y + lh * 1.5f, view.W, 5 * u);
+        if (T.Style == ThemeStyle.Belter) PanelStyle.Foot(c, view.X + px, view.Y + lh * 1.5f + 2 * u, view.W - 2 * px, 8 * u);
         if (Lock) RulerTicks(view.X + px, view.Right - px, view.Y + lh * 1.5f + (Naval ? Math.Max(1f, u) : 0), 1);
         if (Chart) c.Rect(view.X + view.W * 0.22f, view.Y + lh * 1.5f, view.W * 0.33f, Math.Max(2f, 3f * u), Accent.WithAlpha(0.55f));
         c.Text(title, view.X + px, view.Y + lh * 0.3f, px * 1.05f, Accent);
@@ -1479,16 +1479,6 @@ public sealed partial class MapScene
             for (int k = 0; k < 3; k++)
                 Seg(At(a0 + k * 0.03), At(a0 + k * 0.03 + 0.02), Math.Max(2f, 3.2f * u), (k == 1 ? T.Trim : Accent).WithAlpha(0.85f));
         }
-    }
-
-    /// <summary>Belter: a strip of diagonal orange-and-black hazard stripes.</summary>
-    private void HazardStripe(float x, float y, float w, float h)
-    {
-        c.PushClip(x, y, w, h);
-        c.Rect(x, y, w, h, MapColor.Rgb(0x15130F));
-        float step = h * 2.2f, lw = h * 0.9f;
-        for (float sx = x - h; sx < x + w + h; sx += step) c.Line(sx, y + h, sx + h, y, lw, Accent.WithAlpha(0.9f));
-        c.PopClip();
     }
 
     /// <summary>The Tachi's extra rings on an orbit: segmented thick arcs, fine dashes or a tick scale, in turn.</summary>

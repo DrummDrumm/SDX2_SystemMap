@@ -39,7 +39,7 @@ public static class PanelStyle
                 break;
             case ThemeStyle.Belter:
                 Brackets(c, b, 7 * u, Math.Max(1f, 1.5f * u), T.Trim.WithAlpha(0.8f));
-                HazardStripe(c, b.X, b.Bottom - 4 * u, b.W, 4 * u);
+                Foot(c, b.X + 7 * u, b.Bottom - 6 * u, b.W - 14 * u, 5.5f * u);
                 break;
             case ThemeStyle.Protogen:
                 c.Rect(b.X, b.Y, b.W, lw, acc.WithAlpha(0.9f));
@@ -80,7 +80,7 @@ public static class PanelStyle
                 for (float k = b.X + px; k < b.Right - px; k += 10 * u) c.Rect(k, under, lw, ((int)((k - b.X - px) / (10 * u)) % 5 == 0 ? 5 : 2) * u, acc.WithAlpha(0.55f));
                 break;
             case ThemeStyle.Belter:
-                HazardStripe(c, x, hy + hh * 0.2f, 22 * u, hh * 0.6f);
+                Foot(c, x, hy + hh * 0.2f, 22 * u, hh * 0.6f);
                 tx = x + 28 * u; tcol = T.Text;
                 c.Rect(x, under, b.W - px * 2, lw, acc.WithAlpha(0.5f));
                 break;
@@ -212,7 +212,7 @@ public static class PanelStyle
                 break;
             case ThemeStyle.Belter:
                 Brackets(c, b, Math.Min(6 * u, b.H * 0.4f), lw2, edge);
-                if (enabled && (hover || on)) HazardStripe(c, b.X + lw2, b.Bottom - 3 * u, b.W - 2 * lw2, 3 * u);
+                if (enabled && (hover || on)) Foot(c, b.X + lw2 + 2 * u, b.Bottom - 3.5f * u, b.W - 2 * lw2 - 4 * u, 2.5f * u, true);
                 else c.Rect(b.X + lw2, b.Bottom - lw, b.W - 2 * lw2, lw, edge.WithAlpha(0.5f));
                 break;
             case ThemeStyle.Protogen:
@@ -246,14 +246,39 @@ public static class PanelStyle
         c.Rect(b.Right - len, b.Bottom - w, len, w, col); c.Rect(b.Right - w, b.Bottom - len, w, len, col);
     }
 
-    /// <summary>Belter: a strip of diagonal orange-and-black hazard stripes.</summary>
-    public static void HazardStripe(IMapCanvas c, float x, float y, float w, float h)
+    private static readonly MapColor FootRuler = MapColor.Rgb(0xD64A3E), FootLightA = MapColor.Rgb(0xF0D678), FootLightB = MapColor.Rgb(0xAAF0BE);
+
+    /// <summary>
+    /// Belter: a red tick ruler (every fifth tick taller) over a row of small pill lights running from yellow at the
+    /// left to pale green at the right, in the box x, y, w, h. lightsOnly: the row of lights alone, filling the height.
+    /// </summary>
+    public static void Foot(IMapCanvas c, float x, float y, float w, float h, bool lightsOnly = false)
     {
-        c.PushClip(x, y, w, h);
-        c.Rect(x, y, w, h, MapColor.Rgb(0x15130F));
-        float step = h * 2.2f, lw = h * 0.9f;
-        for (float sx = x - h; sx < x + w + h; sx += step) c.Line(sx, y + h, sx + h, y, lw, T.Accent.WithAlpha(0.9f));
-        c.PopClip();
+        if (w <= 0 || h <= 0 || float.IsNaN(x + y + w + h)) return;
+        float lightH = lightsOnly ? h : Math.Max(2f, h * 0.28f), lightY = y + h - lightH;
+        if (!lightsOnly)
+        {
+            float baseY = lightY - Math.Max(1f, h * 0.14f), tall = baseY - y, fine = tall * 0.48f;
+            float step = Math.Max(3f, h * 0.26f), thin = Math.Max(1f, h * 0.06f), thick = Math.Max(1f, h * 0.11f);
+            c.Rect(x, baseY - tall * 0.3f, w, tall * 0.3f, FootRuler.WithAlpha(0.35f));
+            int n = (int)(w / step);
+            for (int i = 0; i <= n; i++)
+            {
+                bool big = i % 5 == 0;
+                c.Rect(x + i * step, baseY - (big ? tall : fine), big ? thick : thin, big ? tall : fine, big ? FootRuler : FootRuler.WithAlpha(0.7f));
+            }
+        }
+        float lightW = lightH * 2.05f, lightStep = lightH * 3.4f, r = lightH / 2;
+        int lights = (int)((w + lightStep - lightW) / lightStep);
+        if (lights < 1) return;
+        float pad = (w - ((lights - 1) * lightStep + lightW)) / 2;
+        for (int i = 0; i < lights; i++)
+        {
+            float lx = x + pad + i * lightStep, cy = lightY + r;
+            var col = MapColor.Lerp(FootLightA, FootLightB, lights > 1 ? i / (float)(lights - 1) : 0);
+            c.Disc(lx + r, cy, r, col); c.Disc(lx + lightW - r, cy, r, col);
+            c.Rect(lx + r, lightY, lightW - lightH, lightH, col);
+        }
     }
 
     /// <summary>
