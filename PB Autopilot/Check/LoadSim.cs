@@ -205,7 +205,7 @@ namespace PbCheck
 
             // 10 physics ticks to the next run: the gyros turn the ship toward the wanted rate, the drives push
             var want = cmd.W;
-            if (want.Length() > s.TurnRate) want = Vector3D.Normalize(want) * s.TurnRate;
+            if (want.Length() > 0.6) want = Vector3D.Normalize(want) * 0.6; // the ship's own top turn rate
             const double alpha = 0.6;
             for (int k = 0; k < RunTicks; k++)
             {

@@ -55,7 +55,7 @@ namespace PbCheck
                 var phys = v.Length() > 100 ? Vector3D.Normalize(v) * 100 : v;
                 var vEst = est.Update(p, phys, t);
                 s.PhysMax = Math.Max(s.PhysMax, phys.Length());
-                if (cmd.W.Length() >= s.TurnRate * 0.99 && !s.Kicking) s.Observed = Math.Max(s.Observed, w.Length());
+                if (cmd.W.Length() >= 0.59 && !s.Kicking) s.Observed = Math.Max(s.Observed, w.Length());
                 s.AxisUp = up; s.AxisLeft = Vector3D.Cross(up, drive);
                 s.Learn(cmd.W, w, t);
                 cmd = Nav.Steer(p, vEst, g, drive, aMax, burnCap, brakeCap, route, idx, 50000 * 0.98, s);
@@ -151,17 +151,20 @@ namespace PbCheck
         class TurnResult { public bool Arrived, Reversed; public double Time, AlignedAt = -1, MaxAngleAfter, FinalSpeed, Wobble; }
 
         /// <summary>A hotbar turn (Nav.Face): the ship moves at v0 with its drives' push along startDrive, no gravity.</summary>
-        static TurnResult FlyTurn(string mode, Vector3D v0, Vector3D startDrive, double aMax, double shipTurnRate, double limit, Vector3D g = default(Vector3D))
+        static TurnResult FlyTurn(string mode, Vector3D v0, Vector3D startDrive, double aMax, double shipTurnRate, double limit, Vector3D g = default(Vector3D), double alpha = 0.6)
         {
             var s = new Nav.Settings();
             Vector3D v = v0, drive = Vector3D.Normalize(startDrive), w = Vector3D.Zero;
-            double dt = RunTicks / 60.0, t = 0, lastAngle = 0; const double alpha = 0.6;
+            double dt = RunTicks / 60.0, t = 0, lastAngle = 0;
+            var asked = Vector3D.Zero;
             var r = new TurnResult();
             var dir0 = Vector3D.Normalize(v0);
             while (t < limit)
             {
+                s.Learn(asked, w, t); // as the script does each run: the gyros' strength from what the ship did
                 var cmd = Written(Nav.Face(mode, v, g, drive, aMax, s));
                 if (cmd.Arrived) { r.Arrived = true; break; }
+                asked = cmd.W;
                 var want = cmd.W;
                 if (want.Length() > shipTurnRate) want = Vector3D.Normalize(want) * shipTurnRate;
                 for (int k = 0; k < RunTicks; k++)
@@ -241,6 +244,12 @@ namespace PbCheck
             double ideal = 2 * Math.Sqrt(2000e3 / 10);
             Check(r.Arrived && r.FinalDist < 500, "straight: stops within 500 m");
             Check(r.Time < ideal * 1.6, "straight: within 1.6x the ideal " + ideal.ToString("0") + " s");
+            double slowTime = r.Time;
+            // the same with strong gyros (3 rad/s2, turning at up to 3 rad/s): no slower, and no swinging about
+            r = Fly(route, Vector3D.Zero, new Vector3D(0, 0, 1), 10, 3, Vector3D.Zero, 4000, none, 1, 1, default(Vector3D), 3);
+            Report("straight 2,000 km, strong gyros", r);
+            Console.WriteLine("    turn reversals " + r.Reversals + ", throttle restarts " + r.Toggles);
+            Check(r.Arrived && r.FinalDist < 500 && r.Time <= slowTime + 1 && r.Reversals < 12, "straight, strong gyros: stops within 500 m, no slower than at 0.6 rad/s, steady");
 
             // 2) long haul that hits the 50 km/s cap
             route = new List<Nav.Wp> { W(new Vector3D(0, 0, 200000e3), 500, "target") };
@@ -393,6 +402,13 @@ namespace PbCheck
             tr = FlyTurn("brake", new Vector3D(300, 0, -100), new Vector3D(1, 0, 0), 20, 0.6, 200, new Vector3D(0, 0, -9.81));
             ReportTurn("brake in 1 g from 300 m/s sideways, 100 m/s falling", tr);
             Check(tr.Arrived && tr.FinalSpeed < 2, "brake in gravity: stops instead of settling into a fall (" + tr.Time.ToString("0.0") + " s)");
+            // a ship with strong gyros (3 rad/s2, no limit under 3 rad/s) isn't held to the old 0.6 rad/s
+            tr = FlyTurn("retrograde", vx, new Vector3D(1, 0, 0), 10, 3, 60, default(Vector3D), 3);
+            ReportTurn("retrograde from 180 deg off, strong gyros", tr);
+            Check(!tr.Arrived && tr.AlignedAt > 0 && tr.AlignedAt < 5 && tr.MaxAngleAfter < 3 && tr.Wobble < 0.5, "retrograde, strong gyros: flips in under 5 s (a ship held to 0.6 rad/s takes 6.5 s) and holds steady");
+            tr = FlyTurn("brake", vx, new Vector3D(1, 0, 0), 10, 3, 1000, default(Vector3D), 3);
+            ReportTurn("brake from 3 km/s, strong gyros", tr);
+            Check(tr.Arrived && !tr.Reversed && tr.FinalSpeed < 2 && tr.AlignedAt < 5, "brake, strong gyros: flips in under 5 s and stops without reversing");
             tr = FlyTurn("prograde", new Vector3D(0.5, 0, 0), new Vector3D(0, 1, 0), 10, 0.6, 10);
             ReportTurn("prograde at 0.5 m/s", tr);
             Check(tr.Arrived && tr.Time < 0.5, "hold: under 1 m/s at the start says there's no direction to hold");

@@ -83,7 +83,7 @@
 //    SDX2: fly this with a pilot aboard each ship; an unpiloted follower counts as a drone under the server rules.
 //  - Arguments: manual (or stop) | go (fly the route already in Custom Data) | prograde | retrograde | brake | approach [m] | match [m] | lead [m] | form
 //  - Optional settings: a [SDX2 Autopilot Config] section in Custom Data, keys below (defaults shown):
-//      TurnRate=0.6      max turn rate, rad/s
+//      TurnRate=3        the most it asks the gyros for, rad/s. It turns as fast as the ship is seen to; lower caps it
 //      BrakeMargin=0.8   share of max acceleration planned for stops, bends and corners (the rest is a reserve)
 //      MaxSpeed=0        m/s, 0 = the route's (Flip and Burn's cap)
 //      SpeedBuffer=0.03  at the cap, this share under or over it counts as at speed (no chasing it, no flip to shed it)
@@ -716,7 +716,7 @@ void Fly()
     }
     var drive = drives[0].WorldMatrix.Backward; // thrusters push the grid along their Backward
     // learn how fast the ship really turns (weak RCS gyros), so it flips early enough
-    if (last.W.Length() >= settings.TurnRate * 0.99 && !settings.Kicking)
+    if (last.W.Length() >= 0.59 && !settings.Kicking)
         settings.Observed = Math.Max(settings.Observed, c.GetShipVelocities().AngularVelocity.Length());
     settings.AxisUp = drives[0].WorldMatrix.Up; settings.AxisLeft = drives[0].WorldMatrix.Left;
     settings.Learn(last.W, c.GetShipVelocities().AngularVelocity, time);
@@ -984,7 +984,7 @@ public static class Nav
 {
     public class Settings
     {
-        public double TurnRate = 0.6, BrakeMargin = 0.8, MaxSpeed;
+        public double TurnRate = 3, BrakeMargin = 0.8, MaxSpeed;
         // at the speed cap, this share under (or over) it counts as at speed: no burn to chase the last bit (the game
         // doesn't always let a ship reach its set speed) and no flip to shed a few m/s over it
         public double SpeedBuffer = 0.03;
@@ -995,7 +995,7 @@ public static class Nav
         // the physics at while it moves the ship faster itself
         public double PhysMax;
         public bool Burning;    // correcting now (the dead band is narrower until it's done, so it doesn't stutter)
-        public double Observed; // fastest turn seen while asking for full rate (0 = not yet)
+        public double Observed; // fastest turn seen while asking for 0.6 rad/s or more (0 = not yet; flips are planned at 0.6 until then)
         public bool Holding;    // a hotbar turn has had a direction to hold
         public double ArriveSpeed = 10; // m/s: inside the last point's reach and under this, it has arrived
         public bool Keeping;    // match: matched and inside the band, the drives resting
@@ -1006,7 +1006,7 @@ public static class Nav
         {
             get
             {
-                double r = Observed > 0.02 ? Math.Min(TurnRate, Observed) : TurnRate;
+                double r = Math.Min(TurnRate, Observed > 0.02 ? Observed : 0.6);
                 return Math.Min(r, TurnAccel / FbDamping);
             }
         }
@@ -1031,7 +1031,7 @@ public static class Nav
             Kicking = true;
             int k = Kicks % 3;
             var axis = k == 0 ? roll : k == 1 ? up : Vector3D.Cross(roll, up);
-            return Vector3D.Normalize(axis) * TurnRate;
+            return Vector3D.Normalize(axis) * 0.6;
         }
         // how fast the gyros really speed up / slow the turn (rad/s², 0 = not seen yet), learnt while they're
         // still short of the asked rate; until then a guess on the weak side (RCS gyros)
