@@ -189,11 +189,13 @@ public class SystemMapSession : MySessionComponentBase
         FlipAndBurnLink.Load();
         PlayGuard.Reset();
         WorldGate.Start(Plugin.Now); // toolbar actions and the pinned map only in a world with Flip and Burn
+        VdApps.Load();
     }
 
     protected override void UnloadData()
     {
         FlipAndBurnLink.Unload();
+        VdApps.Unload();
         SystemData.SetKnownStations(null);
         WorldGate.Reset();
         Perf.Reset();
