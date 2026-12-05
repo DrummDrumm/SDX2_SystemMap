@@ -177,8 +177,10 @@ Everything is kept in `%AppData%\SpaceEngineers\Storage\SDX2_SystemMap.ini` (the
 - `PreviewLeft`, `PreviewSize` (0.5–1.5);
 - `FixSpeedometer` (on): the HUD speed dial shows Flip and Burn's real speed, so it doesn't flicker to 150 m/s;
 - `Pip`, `PipCorner` (`TR`, `TL`, `BR`, `BL`), `PipSize` (0.5–2): the pinned picture-in-picture map (Alt+M, Q in the full map);
-- `SecondScreen` (off), `SecondScreenMonitor` (0 = the first screen that isn't the main one, else 1, 2...),
-  `KeySecondScreen` (`Ctrl+Alt+M`): the [map on a second screen](#map-on-a-second-screen-touch);
+- `SecondScreen` (off), `SecondScreenMonitor` (0 = auto, else screen 1, 2...), `SecondScreenLast` (the monitor the
+  window was last moved to: it opens there again), `KeySecondScreen` (`Ctrl+Alt+M`): the map on a second screen;
+  while it fills its monitor it leaves a strip free for Protogen Systems Damage Control's second screen, when that
+  plugin is set to share the screen (its Screen tab);
 - `Theme`: `Classic`, `Tachi`, `UNN`, `Belter`, `Protogen` or `OPA` (K in the full map);
 - `AvoidBodies`, `AvoidFields`, `OffsetKm` (0.5–20; how far short of the destination it stops);
 - `ShipIconFromShip` (ship icon from the current ship), `ShipIconSide` (`-1` auto, `0` top, `1` right, `2` bottom, `3` left), `PerShip` (on; read from the main file only);

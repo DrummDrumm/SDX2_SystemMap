@@ -124,6 +124,9 @@ public sealed class MapSettings
     public bool SecondScreen = false;
     /// <summary>Which monitor it goes on: 0 = the first that isn't the main one, else 1-based.</summary>
     public int SecondScreenMonitor = 0;
+    /// <summary>The monitor it was last on (its Windows device name): it opens there again while that monitor is
+    /// connected. Picking a screen in the settings clears it.</summary>
+    public string SecondScreenLast = "";
     public double Yaw = 0.9, Pitch = 0.62;
     public MapOptions Options = new MapOptions();
 
@@ -154,6 +157,7 @@ public sealed class MapSettings
                     case "KeySecondScreen": s.KeySecondScreen = KeyCombo.Parse(v).ToString(); break;
                     case "SecondScreen": s.SecondScreen = B(v, false); break;
                     case "SecondScreenMonitor": s.SecondScreenMonitor = (int)Math.Max(0, Math.Min(16, D(v, 0))); break;
+                    case "SecondScreenLast": s.SecondScreenLast = v.Trim(); break;
                     case "PanelRight": s.PanelRight = B(v, false); break;
                     case "ShowMapWithNav": s.ShowMapWithNav = B(v, true); break;
                     case "OnlyInCockpit": s.OnlyInCockpit = B(v, false); break;
@@ -269,7 +273,7 @@ public sealed class MapSettings
         sb.AppendLine("# SDX2 System Map settings. Keys are Ctrl/Shift/Alt plus a game key name (M, F8, OemQuestion...), or None.");
         void L(string k, object v) => sb.Append(k).Append('=').AppendLine(Convert.ToString(v, CultureInfo.InvariantCulture));
         L("KeyMap", KeyMap); L("KeyAutopilot", KeyAutopilot); L("KeyPin", KeyPin); L("KeySteer", KeySteer); L("KeySettings", KeySettings); L("KeyCursor", KeyCursor); L("KeyPanel", KeyPanel); L("KeySecondScreen", KeySecondScreen); L("PanelRight", PanelRight);
-        L("SecondScreen", SecondScreen); L("SecondScreenMonitor", SecondScreenMonitor);
+        L("SecondScreen", SecondScreen); L("SecondScreenMonitor", SecondScreenMonitor); L("SecondScreenLast", SecondScreenLast);
         L("OnlyInCockpit", OnlyInCockpit); L("FollowHeading", FollowHeading); L("ShipIconFromShip", ShipIconFromShip); L("ShipIconSide", ShipIconSide); L("PerShip", PerShip); L("Ultra", Ultra); L("DefaultGridKm", DefaultGridKm); L("ShowMapWithNav", ShowMapWithNav); L("KeepNavOpen", KeepNavOpen); L("PreviewLeft", PreviewLeft); L("PreviewSize", PreviewSize); L("Theme", Theme);
         L("Pip", Pip); L("FixSpeedometer", FixSpeedometer); L("BurnGuide", BurnGuide); L("HideCrosshair", HideCrosshair); L("PipCorner", PipCorner); L("PipSize", PipSize); L("DestView", DestView); L("DestViewCorner", DestViewCorner); L("DestViewSize", DestViewSize); L("DestViewRangeKm", DestViewRangeKm); L("DestViewReplacesMap", DestViewReplacesMap); L("FeedNoise", FeedNoise); L("HudX", HudX); L("HudY", HudY); L("HudSize", HudSize);
         L("AvoidBodies", AvoidBodies); L("AvoidFields", AvoidFields); L("OffsetKm", OffsetKm); L("AutopilotAutoSend", AutopilotAutoSend);

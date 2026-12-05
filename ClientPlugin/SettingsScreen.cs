@@ -270,8 +270,8 @@ internal sealed class SettingsScreen : MyGuiScreenBase
         Section("SECOND SCREEN");
         Check("Map on a second screen", "The full map in its own window on another monitor, with touch (drag, pinch, tap; hold to set the destination). It never takes focus from the game. Opens with each world.",
             s.SecondScreen, v => SecondScreen.Set(v));
-        Combo("Screen", "Which monitor it fills (a normal window on the main one). Turn it off and on to move it.", SecondScreen.ScreenNames(), s.SecondScreenMonitor,
-            i => s.SecondScreenMonitor = i);
+        Combo("Screen", "Which monitor it fills (a normal window on the main one). Turn it off and on to move it. Auto: it opens on the monitor it was last on.", SecondScreen.ScreenNames(), s.SecondScreenMonitor,
+            i => { s.SecondScreenMonitor = i; s.SecondScreenLast = ""; });
         EndColumn();
     }
 
@@ -529,7 +529,7 @@ internal sealed class SettingsScreen : MyGuiScreenBase
         s.DestView = d.DestView; s.DestViewCorner = d.DestViewCorner; s.DestViewSize = d.DestViewSize; s.DestViewRangeKm = d.DestViewRangeKm; s.DestViewReplacesMap = d.DestViewReplacesMap; s.FeedNoise = d.FeedNoise; s.Overlays.Clear();
         s.AvoidBodies = d.AvoidBodies; s.AvoidFields = d.AvoidFields; s.OffsetKm = d.OffsetKm; RouteExport.Offset = d.OffsetKm * 1000; s.AutopilotAutoSend = d.AutopilotAutoSend; s.FixSpeedometer = d.FixSpeedometer; s.BurnGuide = d.BurnGuide; s.HideCrosshair = d.HideCrosshair;
         s.HudX = d.HudX; s.HudY = d.HudY; s.HudSize = d.HudSize;
-        s.KeyMap = d.KeyMap; s.KeyAutopilot = d.KeyAutopilot; s.KeyPin = d.KeyPin; s.KeySteer = d.KeySteer; s.KeySettings = d.KeySettings; s.KeyCursor = d.KeyCursor; s.KeyPanel = d.KeyPanel; s.KeySecondScreen = d.KeySecondScreen; s.SecondScreenMonitor = d.SecondScreenMonitor; SecondScreen.Set(d.SecondScreen); s.PanelRight = d.PanelRight;
+        s.KeyMap = d.KeyMap; s.KeyAutopilot = d.KeyAutopilot; s.KeyPin = d.KeyPin; s.KeySteer = d.KeySteer; s.KeySettings = d.KeySettings; s.KeyCursor = d.KeyCursor; s.KeyPanel = d.KeyPanel; s.KeySecondScreen = d.KeySecondScreen; s.SecondScreenMonitor = d.SecondScreenMonitor; s.SecondScreenLast = d.SecondScreenLast; SecondScreen.Set(d.SecondScreen); s.PanelRight = d.PanelRight;
         Replan();
         RecreateControls(false);
     }

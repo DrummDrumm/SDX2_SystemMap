@@ -33,12 +33,15 @@ internal sealed class MapWindow : Form
     private readonly System.Windows.Forms.Timer timer;
     private volatile int width, height;
     private volatile bool gone;
-    private readonly Rectangle screen;
+    private Rectangle screen; // the monitor it is on (it follows the window when that's moved to another)
+    private volatile string display = "";
     private readonly bool ownScreen;
 
     /// <summary>The window's drawing area (px), for the game thread.</summary>
     public int ClientW => width;
     public int ClientH => height;
+    /// <summary>The monitor it is on now (its Windows device name), for the game thread to remember.</summary>
+    public string Display => display;
     /// <summary>Closed (by you, or Windows): the game thread lets it go.</summary>
     public bool Gone => gone;
     /// <summary>Shift held (read by the game thread for Shift+click with a mouse on this screen).</summary>
@@ -61,19 +64,40 @@ internal sealed class MapWindow : Form
     private void Fill(bool full)
     {
         ownFull = full;
-        if (full) { FormBorderStyle = FormBorderStyle.None; Bounds = screen; }
-        else
+        // the border change resizes the window before it's placed: the monitor isn't re-read until it's in place
+        filling = true;
+        try
         {
-            FormBorderStyle = FormBorderStyle.Sizable;
-            int w = Math.Min(1280, screen.Width - 80), h = Math.Min(800, screen.Height - 80);
-            Bounds = new Rectangle(screen.X + (screen.Width - w) / 2, screen.Y + (screen.Height - h) / 2, w, h);
+            if (full) { FormBorderStyle = FormBorderStyle.None; Bounds = Room(); }
+            else
+            {
+                FormBorderStyle = FormBorderStyle.Sizable;
+                int w = Math.Min(1280, screen.Width - 80), h = Math.Min(800, screen.Height - 80);
+                Bounds = new Rectangle(screen.X + (screen.Width - w) / 2, screen.Y + (screen.Height - h) / 2, w, h);
+            }
         }
-        Sizes();
+        finally { filling = false; }
+        Sizes(); Track();
     }
+    private bool filling;
 
     private void Sizes() { width = Math.Max(1, ClientSize.Width); height = Math.Max(1, ClientSize.Height); }
 
-    protected override void OnResize(EventArgs e) { base.OnResize(e); Sizes(); }
+    protected override void OnResize(EventArgs e) { base.OnResize(e); Sizes(); Track(); }
+    protected override void OnMove(EventArgs e) { base.OnMove(e); Track(); }
+
+    /// <summary>Which monitor most of the window is on: FULL SCREEN then fills that one.</summary>
+    private void Track()
+    {
+        try
+        {
+            if (filling || WindowState == FormWindowState.Minimized) return;
+            var s = Screen.FromRectangle(Bounds);
+            if (s.DeviceName == display) return;
+            display = s.DeviceName; screen = s.Bounds;
+        }
+        catch { }
+    }
 
     protected override bool ShowWithoutActivation => true;
 
@@ -136,6 +160,42 @@ internal sealed class MapWindow : Form
     public void SetFull(bool full)
     {
         try { if (IsHandleCreated && !gone) BeginInvoke(new Action(() => Fill(full))); } catch { }
+    }
+
+    // A strip of the monitor left free for another Protogen plugin's window (Damage Control's second screen).
+    private string reserveSide = "";
+    private int reservePx;
+
+    /// <summary>Leaves px of its monitor free along one side (left, right, top, bottom; "" or 0 = none) while it
+    /// fills the screen; from any thread.</summary>
+    public void Reserve(string side, int px)
+    {
+        try
+        {
+            if (!IsHandleCreated || gone) return;
+            BeginInvoke(new Action(() =>
+            {
+                side = px > 0 ? side ?? "" : ""; px = side.Length > 0 ? px : 0;
+                if (side == reserveSide && px == reservePx) return;
+                reserveSide = side; reservePx = px;
+                if (ownFull) Fill(true);
+            }));
+        }
+        catch { }
+    }
+
+    /// <summary>The part of its monitor it fills: all of it, less the strip left free (never less than a quarter of it).</summary>
+    private Rectangle Room()
+    {
+        var s = screen;
+        switch (reserveSide)
+        {
+            case "left": { int p = Math.Min(reservePx, s.Width * 3 / 4); return new Rectangle(s.X + p, s.Y, s.Width - p, s.Height); }
+            case "right": { int p = Math.Min(reservePx, s.Width * 3 / 4); return new Rectangle(s.X, s.Y, s.Width - p, s.Height); }
+            case "top": { int p = Math.Min(reservePx, s.Height * 3 / 4); return new Rectangle(s.X, s.Y + p, s.Width, s.Height - p); }
+            case "bottom": { int p = Math.Min(reservePx, s.Height * 3 / 4); return new Rectangle(s.X, s.Y, s.Width, s.Height - p); }
+        }
+        return s;
     }
 
     /// <summary>Filling its screen without a border.</summary>
