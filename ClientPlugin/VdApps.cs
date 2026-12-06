@@ -28,6 +28,9 @@ internal static class VdApps
         new MyTuple<string, string, string>(InfoKey, "MAP - Route info", "The route's figures: destination, distance, time, top speed, flip point, water it needs and the autopilot's state"),
     };
 
+    /// <summary>Listed outside an SDX2 world (where the map doesn't run): nothing.</summary>
+    private static readonly List<MyTuple<string, string, string>> none = new List<MyTuple<string, string, string>>();
+
     /// <summary>A map per screen (each keeps its own camera).</summary>
     private sealed class View
     {
@@ -47,7 +50,7 @@ internal static class VdApps
         try
         {
             api = new VirtualDisplaysApi();
-            api.Load(() => { api.AddApps(Name, _ => apps, Draw); api.SetAppWheel(Name, Wheel); });
+            api.Load(() => { api.AddApps(Name, _ => WorldGate.Active ? apps : none, Draw); api.SetAppWheel(Name, Wheel); });
         }
         catch (Exception e) { Plugin.LogThrottled("Virtual Displays link failed: " + e.Message); api = null; }
     }
