@@ -98,9 +98,10 @@ public static class Fmt
     public static string Dist(double m)
     {
         double a = Math.Abs(m);
-        if (a < 1000) return m.ToString("0", C) + " m";
-        if (a < 100e3) return (m / 1000).ToString("0.0", C) + " km";
-        if (a < 10e6) return (m / 1000).ToString("#,0", C) + " km";
+        // the steps are where the rounded figure changes unit, so a value hovering at 1 km reads "1.0 km", never "1000 m"
+        if (a < 999.5) return m.ToString("0", C) + " m";
+        if (a < 99.95e3) return (m / 1000).ToString("0.0", C) + " km";
+        if (a < 9.9995e6) return (m / 1000).ToString("#,0", C) + " km";
         return (m / 1e6).ToString("0.00", C) + " Mm";
     }
 

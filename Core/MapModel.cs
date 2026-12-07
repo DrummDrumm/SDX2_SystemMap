@@ -78,6 +78,9 @@ public sealed class MapSnapshot
     public readonly SignatureInfo Signature = new SignatureInfo();
 
     public readonly List<Marker> Gps = new List<Marker>();
+    /// <summary>The server's points of interest that aren't discovered stations (from SDX2's GameCore mod, the ones in the N list).</summary>
+    public readonly List<Poi> Pois = new List<Poi>();
+    public struct Poi { public string Name; public V3 Pos; public bool Unknown; }
     /// <summary>Other ships of yours sent off on an autopilot route (the "ship routes" layer): from the plan kept when
     /// each route was sent, not from the ships.</summary>
     public readonly List<OtherRoute> Others = new List<OtherRoute>();
@@ -136,6 +139,8 @@ public sealed class MapOptions
     public bool Grid = true, Orbits = true, Sectors = true, Stations = true, Gps = true, Labels = true, Moons = true;
     /// <summary>Where your other ships should be: the routes you sent them on, each ship placed by its plan (MapSnapshot.Others).</summary>
     public bool Routes = true;
+    /// <summary>Your own ship's signal cone: how far its drives' exhaust is seen (MapScene.SignalCone).</summary>
+    public bool Cone = true;
 }
 
 /// <summary>Something on screen the mouse can point at.</summary>

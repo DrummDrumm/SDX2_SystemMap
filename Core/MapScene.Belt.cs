@@ -4,12 +4,13 @@ namespace SDX2_SystemMap;
 
 /// <summary>
 /// The Belt as a 3D torus (<see cref="SystemData.Belt"/>, from the Skylark Belt plugin), drawn as rings round the tube
-/// and cross-sections through it, in each theme's own way. The far side of the tube is dimmer than the near side.
+/// and cross-sections through it, in each theme's own way, with a scatter of rocks through the tube in the theme's
+/// style (<see cref="Rock"/>). The far side of the tube is dimmer than the near side.
 /// <list type="bullet">
 /// <item>Classic: as the Skylark Belt plugin draws it in game: 6 rings round the tube and 36 round cross-sections.</item>
 /// <item>Tachi: 4 segmented rings and a cross-section every 30 degrees in the HUD red.</item>
 /// <item>UNN: the chart's tube: its inner and outer edges, top and bottom, and a cross-section on every 30-degree bearing, gold at 000 / 090 / 180 / 270.</item>
-/// <item>Belter: dashed edges, hazard-dashed cross-sections every 45 degrees and a scatter of rocks through the tube.</item>
+/// <item>Belter: dashed edges and hazard-dashed cross-sections every 45 degrees.</item>
 /// <item>Protogen: a fine wireframe lattice (8 rings, 48 cross-sections) with a bright ring along its top.</item>
 /// <item>OPA: a hexagonal tube: 6 rings on its corners and a hexagon cross-section every 15 degrees.</item>
 /// </list>
@@ -46,7 +47,6 @@ public sealed partial class MapScene
                 TorusRing(0, 240, w, bc, 0.45f, 5, 2);
                 TorusRing(180 * deg, 240, w, bc, 0.45f, 5, 2);
                 for (int k = 0; k < 8; k++) TorusRib(k * 45 * deg, 24, Math.Max(1f, 1.3f * u), k % 2 == 0 ? Accent : T.Ship, 0.6f, 2, 1);
-                BeltRocks(260, Accent);
                 break;
             case ThemeStyle.Protogen:
                 for (int k = 0; k < 8; k++) TorusRing(k * 45 * deg, 160, w, bc, 0.25f);
@@ -62,6 +62,7 @@ public sealed partial class MapScene
                 for (int k = 0; k < 36; k++) TorusRib(k * 10 * deg, 24, w, bc, 0.2f);
                 break;
         }
+        BeltRocks(T.Style == ThemeStyle.Belter ? 260 : 200, RockCol(bc));
     }
 
     /// <summary>A point on the torus: theta round the Belt from its first axis, phi round the tube from its outer edge (radius 0..1 of the tube).</summary>
@@ -100,7 +101,7 @@ public sealed partial class MapScene
         }
     }
 
-    /// <summary>Belter: a fixed scatter of rocks through the tube (the same every frame).</summary>
+    /// <summary>A fixed scatter of rocks through the tube (the same every frame), each in the theme's style.</summary>
     private void BeltRocks(int count, MapColor col)
     {
         static double Frac(double v) => v - Math.Floor(v);
@@ -109,8 +110,7 @@ public sealed partial class MapScene
             double th = Frac(i * 0.6180339887) * 2 * Math.PI, ph = Frac(i * 0.7548776662) * 2 * Math.PI, r = Math.Sqrt(Frac(i * 0.5698402910));
             var p = TorusAt(th, ph, r);
             if (Cam.Depth(p) < Cam.Near || !P(p, out var x, out var y) || !OnView(x, y)) continue;
-            float s = (1f + (i % 3) * 0.6f) * u;
-            c.Disc(x, y, s, (i % 5 == 0 ? T.Ship : col).WithAlpha(0.55f * BeltFade(p)));
+            Rock(x, y, i, col, BeltFade(p));
         }
     }
 }

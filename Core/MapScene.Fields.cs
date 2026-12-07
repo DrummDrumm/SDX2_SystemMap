@@ -4,7 +4,7 @@ namespace SDX2_SystemMap;
 
 /// <summary>
 /// The asteroid fields: DX10 Trojans and DX11 Greeks (Jupiter's Lagrange points), each marked with an icon in the
-/// theme's style and filled with a scatter of rocks once the view is close enough to see the field; clicking one
+/// theme's style and filled with a scatter of rocks in that style (<see cref="Rock"/>) once the view is close enough to see the field; clicking one
 /// flies the view to it. Clicking the Belt flies to the part of it under the mouse.
 /// <list type="bullet">
 /// <item>Classic: a ring round a cluster of rocks.</item>
@@ -50,7 +50,7 @@ public sealed partial class MapScene
     private void FieldRocks(SystemData.Sector s, MapColor col, float alpha)
     {
         static double Frac(double v) => v - Math.Floor(v);
-        var rock = T.Style == ThemeStyle.Belter ? Accent : T.Style == ThemeStyle.Protogen ? T.Trim : T.Style == ThemeStyle.Tachi ? Accent : col;
+        var rock = RockCol(col);
         int seed = s.Name == "Greeks" ? 7 : 0;
         for (int i = 1; i <= 220; i++)
         {
@@ -59,8 +59,7 @@ public sealed partial class MapScene
             // a flattened cloud: the fields lie along Jupiter's orbit, thinner above and below
             var p = s.Center + new V3(h * Math.Cos(a), z * 0.35, h * Math.Sin(a)) * (s.Radius * r);
             if (Cam.Depth(p) < Cam.Near || !P(p, out var x, out var y) || !OnView(x, y)) continue;
-            float sz = (1f + (i % 3) * 0.6f) * u;
-            c.Disc(x, y, sz, (i % 5 == 0 ? TextCol : rock).WithAlpha(0.55f * alpha));
+            Rock(x, y, i, rock, alpha);
         }
     }
 

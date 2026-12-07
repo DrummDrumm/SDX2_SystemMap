@@ -10,7 +10,7 @@ public sealed class MapSettings
 {
     /// <summary>Key bindings (<see cref="KeyCombo"/>; "None" unbinds). The map key cycles map window → full map → off.
     /// M alone is left to the game (its symmetry key).</summary>
-    public string KeyMap = "Shift+M", KeyAutopilot = "Ctrl+M", KeyPin = "Alt+M", KeySteer = "Ctrl+Shift+M", KeySettings = "Ctrl+Alt+OemQuestion", KeyCursor = "F2", KeyPanel = "B", KeySecondScreen = "Ctrl+Alt+M";
+    public string KeyMap = "Shift+M", KeyAutopilot = "Ctrl+M", KeyPin = "Alt+M", KeySteer = "Ctrl+Shift+M", KeySettings = "Ctrl+Alt+OemQuestion", KeyPanel = "B", KeySecondScreen = "Ctrl+Alt+M";
     /// <summary>The full map's route panel stands on the right (mirrored); the route editor then opens on the left.</summary>
     public bool PanelRight = false;
     /// <summary>Show the map, preview, pinned map and HUD lines only while you sit in a cockpit, seat or remote control.</summary>
@@ -98,6 +98,8 @@ public sealed class MapSettings
     public float PipSize = 1f;
     /// <summary>The pinned map is shown in third person only (hidden while the camera is in first person).</summary>
     public bool PipThirdPerson;
+    /// <summary>The pinned map, while it follows your ship, zooms by the ship's speed (<see cref="MapScene.SpeedViewDistance"/>).</summary>
+    public bool PipSpeedZoom = true;
     /// <summary>Within the set range (up to 30 km) of the route's destination, a live view of it from your ship comes up in a corner.</summary>
     public bool DestView = true;
     /// <summary>The destination view's corner (it takes the other side when the pinned map is in the same one) and size factor (0.5 to 2).</summary>
@@ -129,6 +131,9 @@ public sealed class MapSettings
     /// <summary>The monitor it was last on (its Windows device name): it opens there again while that monitor is
     /// connected. Picking a screen in the settings clears it.</summary>
     public string SecondScreenLast = "";
+    /// <summary>How the window last was ("full" = filling its monitor, "window", or empty = never opened) and
+    /// where it last stood as a normal window ("x,y,w,h,max").</summary>
+    public string SecondScreenMode = "", SecondScreenWindow = "";
     public double Yaw = 0.9, Pitch = 0.62;
     public MapOptions Options = new MapOptions();
 
@@ -154,12 +159,13 @@ public sealed class MapSettings
                     case "KeyPin": s.KeyPin = KeyCombo.Parse(v).ToString(); keys = true; break;
                     case "KeySteer": s.KeySteer = KeyCombo.Parse(v).ToString(); keys = true; break;
                     case "KeySettings": s.KeySettings = KeyCombo.Parse(v).ToString(); keys = true; break;
-                    case "KeyCursor": s.KeyCursor = KeyCombo.Parse(v).ToString(); break;
                     case "KeyPanel": s.KeyPanel = KeyCombo.Parse(v).ToString(); break;
                     case "KeySecondScreen": s.KeySecondScreen = KeyCombo.Parse(v).ToString(); break;
                     case "SecondScreen": s.SecondScreen = B(v, false); break;
                     case "SecondScreenMonitor": s.SecondScreenMonitor = (int)Math.Max(0, Math.Min(16, D(v, 0))); break;
                     case "SecondScreenLast": s.SecondScreenLast = v.Trim(); break;
+                    case "SecondScreenMode": s.SecondScreenMode = v.Trim(); break;
+                    case "SecondScreenWindow": s.SecondScreenWindow = v.Trim(); break;
                     case "PanelRight": s.PanelRight = B(v, false); break;
                     case "ShowMapWithNav": s.ShowMapWithNav = B(v, true); break;
                     case "OnlyInCockpit": s.OnlyInCockpit = B(v, false); break;
@@ -191,6 +197,7 @@ public sealed class MapSettings
                     case "HideCrosshair": s.HideCrosshair = B(v, false); break;
                     case "PipCorner": s.PipCorner = SideLayout.Corner(v) ?? "TR"; break;
                     case "PipThirdPerson": s.PipThirdPerson = B(v, false); break;
+                    case "PipSpeedZoom": s.PipSpeedZoom = B(v, true); break;
                     case "PipSize": s.PipSize = (float)D(v, 1); break;
                     case "DestView": s.DestView = B(v, true); break;
                     case "DestViewCorner": s.DestViewCorner = SideLayout.Corner(v) ?? "TL"; break;
@@ -216,6 +223,7 @@ public sealed class MapSettings
                     case "Gps": s.Options.Gps = B(v, true); break;
                     case "Labels": s.Options.Labels = B(v, true); break;
                     case "Moons": s.Options.Moons = B(v, true); break;
+                    case "Cone": s.Options.Cone = B(v, true); break;
                     case "ShipRoutes": s.Options.Routes = B(v, true); break;
                     case "NoseStyle": names.Add((k, v)); break;
                     default:
@@ -275,16 +283,17 @@ public sealed class MapSettings
         var sb = new StringBuilder();
         sb.AppendLine("# SDX2 System Map settings. Keys are Ctrl/Shift/Alt plus a game key name (M, F8, OemQuestion...), or None.");
         void L(string k, object v) => sb.Append(k).Append('=').AppendLine(Convert.ToString(v, CultureInfo.InvariantCulture));
-        L("KeyMap", KeyMap); L("KeyAutopilot", KeyAutopilot); L("KeyPin", KeyPin); L("KeySteer", KeySteer); L("KeySettings", KeySettings); L("KeyCursor", KeyCursor); L("KeyPanel", KeyPanel); L("KeySecondScreen", KeySecondScreen); L("PanelRight", PanelRight);
+        L("KeyMap", KeyMap); L("KeyAutopilot", KeyAutopilot); L("KeyPin", KeyPin); L("KeySteer", KeySteer); L("KeySettings", KeySettings); L("KeyPanel", KeyPanel); L("KeySecondScreen", KeySecondScreen); L("PanelRight", PanelRight);
         L("SecondScreen", SecondScreen); L("SecondScreenMonitor", SecondScreenMonitor); L("SecondScreenLast", SecondScreenLast);
+        L("SecondScreenMode", SecondScreenMode); L("SecondScreenWindow", SecondScreenWindow);
         L("OnlyInCockpit", OnlyInCockpit); L("FollowHeading", FollowHeading); L("ShipIconFromShip", ShipIconFromShip); L("ShipIconSide", ShipIconSide); L("PerShip", PerShip); L("Ultra", Ultra); L("DefaultGridKm", DefaultGridKm); L("ShowMapWithNav", ShowMapWithNav); L("KeepNavOpen", KeepNavOpen); L("PreviewLeft", PreviewLeft); L("PreviewSize", PreviewSize); L("Theme", Theme);
-        L("Pip", Pip); L("FixSpeedometer", FixSpeedometer); L("BurnGuide", BurnGuide); L("HideCrosshair", HideCrosshair); L("PipCorner", PipCorner); L("PipSize", PipSize); L("PipThirdPerson", PipThirdPerson); L("DestView", DestView); L("DestViewCorner", DestViewCorner); L("DestViewSize", DestViewSize); L("DestViewRangeKm", DestViewRangeKm); L("DestViewReplacesMap", DestViewReplacesMap); L("FeedNoise", FeedNoise); L("HudX", HudX); L("HudY", HudY); L("HudSize", HudSize);
+        L("Pip", Pip); L("FixSpeedometer", FixSpeedometer); L("BurnGuide", BurnGuide); L("HideCrosshair", HideCrosshair); L("PipCorner", PipCorner); L("PipSize", PipSize); L("PipThirdPerson", PipThirdPerson); L("PipSpeedZoom", PipSpeedZoom); L("DestView", DestView); L("DestViewCorner", DestViewCorner); L("DestViewSize", DestViewSize); L("DestViewRangeKm", DestViewRangeKm); L("DestViewReplacesMap", DestViewReplacesMap); L("FeedNoise", FeedNoise); L("HudX", HudX); L("HudY", HudY); L("HudSize", HudSize);
         L("AvoidBodies", AvoidBodies); L("AvoidFields", AvoidFields); L("OffsetKm", OffsetKm); L("AutopilotAutoSend", AutopilotAutoSend);
         L("ApMaxSpeed", Limits.MaxSpeed); L("ApBySignature", Limits.BySignature); L("ApParabolic", Limits.Parabolic); L("ApThrustPct", Limits.ThrustPct); L("ApConeSignatureKm", Limits.SignatureKm);
         L("ApBrakePct", Limits.BrakePct); L("ApBrakeConeSignatureKm", Limits.BrakeSignatureKm);
         L("Yaw", Yaw); L("Pitch", Pitch);
         L("Grid", Options.Grid); L("Orbits", Options.Orbits); L("Sectors", Options.Sectors); L("Stations", Options.Stations);
-        L("Gps", Options.Gps); L("Labels", Options.Labels); L("Moons", Options.Moons); L("ShipRoutes", Options.Routes);
+        L("Gps", Options.Gps); L("Labels", Options.Labels); L("Moons", Options.Moons); L("ShipRoutes", Options.Routes); L("Cone", Options.Cone);
         L("ThemeNames", 2); L("NoseStyle", NoseStyle);
         foreach (var kv in Palettes) L("Palette." + kv.Key, kv.Value);
         foreach (var kv in Overlays) L("Overlay." + kv.Key, kv.Value);
