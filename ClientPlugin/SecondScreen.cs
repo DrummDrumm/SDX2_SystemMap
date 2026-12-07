@@ -76,7 +76,9 @@ internal static class SecondScreen
             s ??= pick >= 1 && pick <= all.Length ? all[pick - 1] : null;
             if (s == null) foreach (var a in all) if (!a.Primary) { s = a; break; }
             s ??= Screen.PrimaryScreen;
-            win = MapWindow.Start(s.Bounds, !s.Primary);
+            // as it was last: filling the monitor or a normal window (the first time: a window on the main monitor, filling any other)
+            string mode = Plugin.Settings.SecondScreenMode;
+            win = MapWindow.Start(s.Bounds, mode == "full" || (mode != "window" && !s.Primary), Plugin.Settings.SecondScreenWindow);
             seen = s.DeviceName;
             if (win == null) { Plugin.Log("second screen: the window didn't start"); return; }
             lastFrame = 0; surface.Reset();
@@ -161,6 +163,7 @@ internal static class SecondScreen
         }
         if (now - lastFrame < FrameTime) return;
         Remember();
+        RememberWindow();
         Share(now);
         if (PlayGuard.ViewOnly && !win.Inputs.IsEmpty)
         {
@@ -201,6 +204,16 @@ internal static class SecondScreen
         Plugin.SaveSettings();
     }
     private static string seen = "";
+
+    /// <summary>Filling a monitor or a normal window, and where the normal window stands: kept too.</summary>
+    private static void RememberWindow()
+    {
+        var s = Plugin.Settings;
+        string mode = win.Full ? "full" : "window", at = win.Windowed;
+        if (mode == s.SecondScreenMode && (at.Length == 0 || at == s.SecondScreenWindow)) return;
+        s.SecondScreenMode = mode; if (at.Length > 0) s.SecondScreenWindow = at;
+        Plugin.SaveSettings();
+    }
 
     private static void Message(DrawList c, int w, int h, string text)
     {
