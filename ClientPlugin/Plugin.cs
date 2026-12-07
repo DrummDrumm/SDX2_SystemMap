@@ -200,6 +200,7 @@ public class SystemMapSession : MySessionComponentBase
         WorldGate.Reset();
         Perf.Reset();
         SpectrumLink.Reset();
+        PoiWatch.Reset();
         SidePreview.Reset();
         OwnShipIcon.Reset();
         DestinationView.Reset();

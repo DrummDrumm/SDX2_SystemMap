@@ -131,6 +131,7 @@ public sealed partial class MapScene
         Worlds();
         AsteroidFields();
         if (Opt.Stations) Stations();
+        if (Opt.Stations) Pois();
         if (Opt.Gps) GpsMarkers();
         if (Opt.Routes) OtherRoutes();
         if (Original != null && Original.Length > 1) OriginalRoute();
@@ -138,6 +139,7 @@ public sealed partial class MapScene
         if (Path != null) WaterRange();
         TrackLines();
         AsteroidMarkers();
+        if (Opt.Cone) SignalCone();
         Ship();
         GhostMarker();
         BeltPick();
@@ -552,6 +554,7 @@ public sealed partial class MapScene
             }
             if (T.Style == ThemeStyle.Belter && (w.IsPlanet && w.Name != "Sol" || w.IsAsteroid && it.R > 3 * u))
                 ScreenCircle(it.X, it.Y, Math.Max(it.R, 4.5f * u) + 5 * u, Math.Max(1f, 1.3f * u), (w.IsPlanet ? T.Trim : Accent).WithAlpha(0.75f), 6);
+            if (w.Name == "Saturn") SaturnRings(w, it.X, it.Y, it.R);
             string kind = w.IsPlanet ? (w.Name == "Sol" ? "Star" : "Planet") : w.IsAsteroid ? "Asteroid" : "Moon of " + w.Parent;
             AddPick(w.Name, kind, SystemData.SectorAt(w.Pos).Dx, w.Pos, it.X, it.Y, it.R);
             if (Opt.Labels) Label(w.Name, it.X, it.Y, it.R, w.IsPlanet ? MapColor.Lerp(w.Color, TextCol, 0.4f) : DimText, w.IsPlanet ? 5 : 11, (w.IsPlanet ? 12 : 10) * u);
@@ -574,7 +577,7 @@ public sealed partial class MapScene
                 Diamond(x, y, 3f * u, Bg);
             }
             AddPick(s.Name, "Trade station", s.Gps, s.Pos, x, y, 5 * u);
-            if (Opt.Labels && (dest || Cam.Distance < 6e6)) Label(s.Name, x, y, 5 * u, col, dest ? 2 : 7, 10 * u);
+            if (Opt.Labels) Label(s.Name, x, y, 5 * u, col, dest ? 2 : 7, 10 * u); // wherever its icon shows
         }
     }
 
@@ -600,7 +603,28 @@ public sealed partial class MapScene
             }
         }
         AddPick(s.Name, "Ground facility", s.Gps + (world != null ? "  on " + world.Name + "'s ground" : "") + "  (routes stop " + Fmt.Dist(s.Above) + " above)", s.Pos, x, y, 5 * u);
-        if (Opt.Labels && (dest || Cam.Distance < 6e6)) Label(s.Name, x, y, 5 * u, col, dest ? 2 : 7, 10 * u);
+        if (Opt.Labels) Label(s.Name, x, y, 5 * u, col, dest ? 2 : 7, 10 * u); // wherever its icon shows
+    }
+
+    /// <summary>The server's points of interest: an undiscovered one a dim ring with a gap-toothed look (two arcs' worth of
+    /// dots), a discovered one a small solid square. Shown and hidden with the stations.</summary>
+    private void Pois()
+    {
+        foreach (var m in Snap.Pois)
+        {
+            bool dest = Route != null && V3.Distance(Route.Target, m.Pos) < 50e3;
+            if (!dest && Cam.Distance > 6e7) continue;
+            if (!P(m.Pos, out var x, out var y) || !OnView(x, y, 10)) continue;
+            var col = dest ? BrakeCol : m.Unknown ? DimText : StationCol;
+            if (m.Unknown)
+            {
+                ScreenCircle(x, y, 5 * u, Math.Max(1f, 1.3f * u), col, 20);
+                c.Disc(x, y, 1.5f * u, col);
+            }
+            else { Diamond(x, y, 5f * u, col); Diamond(x, y, 2.2f * u, Bg); }
+            AddPick(m.Name, m.Unknown ? "Undiscovered" : "Point of interest", "", m.Pos, x, y, 5 * u);
+            if (Opt.Labels) Label(m.Unknown ? "Unknown" : m.Name, x, y, 5 * u, col, dest ? 2 : m.Unknown ? 13 : 9, 10 * u);
+        }
     }
 
     private void GpsMarkers()
@@ -620,6 +644,7 @@ public sealed partial class MapScene
             if (Opt.Labels && Cam.Distance < 3e6) Label(m.Name, x, y, 4 * u, m.Color, 12, 10 * u);
         }
     }
+
 
     public static MapColor HazardCol => T.Hazard;
 
@@ -1755,6 +1780,13 @@ public sealed partial class MapScene
     public static bool ShipIconFromShip;
     /// <summary>The icon made from the ship you fly (null: none made, the class's drawn icon is used).</summary>
     public static ShipIcons.Shape OwnShip;
+    /// <summary>
+    /// How far back the pinned map sits for a ship at this speed (m/s): far enough to show about ten minutes of travel
+    /// ahead, never closer than the usual ship view and never past the whole system.
+    /// </summary>
+    public static double SpeedViewDistance(double speed) =>
+        Math.Max(ShipViewDistance, Math.Min(6e7, (double.IsNaN(speed) ? 0 : Math.Abs(speed)) * 600));
+
     /// <summary>Camera distance for that view: the grid is a nice step near distance / 3.5.</summary>
     public static double ShipViewDistance => DefaultGridKm * 1e3 * 3.5;
 

@@ -159,7 +159,6 @@ internal sealed class SettingsScreen : MyGuiScreenBase
             new Bind { Name = "Route plan", Tip = "Open the N list with the Route Plan and the map preview. While flying: change the route (APPLY sends, CANCEL drops).", Get = () => s.KeyAutopilot, Set = v => s.KeyAutopilot = v },
             new Bind { Name = "Pin the map", Tip = "Pin the small map on screen, or unpin it.", Get = () => s.KeyPin, Set = v => s.KeyPin = v },
             new Bind { Name = "Steer round asteroid", Tip = "While the autopilot flies: steer round an asteroid on the route.", Get = () => s.KeySteer, Set = v => s.KeySteer = v },
-            new Bind { Name = "Free the mouse (hold)", Tip = "Hold to use the mouse on the map without turning the ship (needs Rich HUD Master).", Get = () => s.KeyCursor, Set = v => s.KeyCursor = v },
             new Bind { Name = "Map panel side", Tip = "Full map: move the route panel to the other side.", Get = () => s.KeyPanel, Set = v => s.KeyPanel = v },
             new Bind { Name = "Plugin settings list", Tip = "Open Pulsar's list of plugin settings in game; pick the map there. Closing the map's settings goes back to the list.", Get = () => s.KeySettings, Set = v => s.KeySettings = v },
             secondBind,
@@ -173,6 +172,7 @@ internal sealed class SettingsScreen : MyGuiScreenBase
                 Column(leftL, leftC, top);
                 Section("KEYS");
                 foreach (var b in bindList) KeyRow(b);
+                CursorKeyRow();
                 EndColumn();
                 break;
             case 2: RoutePage(s, top, leftL, leftC, rightL, rightC); break;
@@ -267,6 +267,8 @@ internal sealed class SettingsScreen : MyGuiScreenBase
         Combo("Corner", "Which corner it sits in (Q in the full map).", cornerNames, Math.Max(0, corners.IndexOf(s.PipCorner)), i => s.PipCorner = corners[i]);
         Slider("Size", s.PipSize, 0.5f, 2f, v => s.PipSize = v, v => v.ToString("0.00", CultureInfo.InvariantCulture) + "x");
         Check("Third person only", "The pinned map hides while you look out in first person and comes back in third person.", s.PipThirdPerson, v => s.PipThirdPerson = v);
+        Check("Zoom by speed", "While the pinned map follows your ship it zooms out as you speed up and back in as you slow, to show about ten minutes of travel ahead. Off: it keeps the zoom you set.", s.PipSpeedZoom, v => s.PipSpeedZoom = v);
+
 
         Section("SECOND SCREEN");
         Check("Map on a second screen", "The full map in its own window on another monitor, with touch (drag, pinch, tap; hold to set the destination). It never takes focus from the game. Opens with each world.",
@@ -530,7 +532,7 @@ internal sealed class SettingsScreen : MyGuiScreenBase
         s.DestView = d.DestView; s.DestViewCorner = d.DestViewCorner; s.DestViewSize = d.DestViewSize; s.DestViewRangeKm = d.DestViewRangeKm; s.DestViewReplacesMap = d.DestViewReplacesMap; s.FeedNoise = d.FeedNoise; s.Overlays.Clear();
         s.AvoidBodies = d.AvoidBodies; s.AvoidFields = d.AvoidFields; s.OffsetKm = d.OffsetKm; RouteExport.Offset = d.OffsetKm * 1000; s.AutopilotAutoSend = d.AutopilotAutoSend; s.FixSpeedometer = d.FixSpeedometer; s.BurnGuide = d.BurnGuide; s.HideCrosshair = d.HideCrosshair;
         s.HudX = d.HudX; s.HudY = d.HudY; s.HudSize = d.HudSize;
-        s.KeyMap = d.KeyMap; s.KeyAutopilot = d.KeyAutopilot; s.KeyPin = d.KeyPin; s.KeySteer = d.KeySteer; s.KeySettings = d.KeySettings; s.KeyCursor = d.KeyCursor; s.KeyPanel = d.KeyPanel; s.KeySecondScreen = d.KeySecondScreen; s.SecondScreenMonitor = d.SecondScreenMonitor; s.SecondScreenLast = d.SecondScreenLast; SecondScreen.Set(d.SecondScreen); s.PanelRight = d.PanelRight;
+        s.KeyMap = d.KeyMap; s.KeyAutopilot = d.KeyAutopilot; s.KeyPin = d.KeyPin; s.KeySteer = d.KeySteer; s.KeySettings = d.KeySettings; s.KeyPanel = d.KeyPanel; s.KeySecondScreen = d.KeySecondScreen; s.SecondScreenMonitor = d.SecondScreenMonitor; s.SecondScreenLast = d.SecondScreenLast; SecondScreen.Set(d.SecondScreen); s.PanelRight = d.PanelRight;
         Replan();
         RecreateControls(false);
     }
@@ -543,8 +545,34 @@ internal sealed class SettingsScreen : MyGuiScreenBase
 
     // ---- key capture
 
+    /// <summary>Waiting for the shared mouse cursor's new binding.</summary>
+    private bool cursorCapture;
+
+    private void CursorKeyRow()
+    {
+        const string tip = "Hold for a mouse cursor without turning the ship. Shared by all the Protogen plugins. Click, then press a key or a side "
+            + "mouse button, or hold modifiers and let go. Esc keeps it, Delete puts Ctrl+Alt back.";
+        Label("Mouse cursor (hold)", tip);
+        Controls.Add(new MyGuiControlButton(new Vector2(controlX, y), text: new StringBuilder(cursorCapture ? "Press, then let go... (Esc cancels)" : SharedCursor.Binding),
+            toolTip: tip, originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER, onButtonClick: x =>
+            {
+                if (capturing != null || cursorCapture) return;
+                cursorCapture = true;
+                SharedCursor.BeginCapture();
+                RecreateControls(false);
+            })
+            { VisualStyle = MyGuiControlButtonStyleEnum.Rectangular, Size = new Vector2(SliderW + 0.06f, 0.038f) });
+        y += RowH;
+    }
+
     public override void HandleInput(bool receivedFocusInThisUpdate)
     {
+        if (cursorCapture)
+        {
+            try { if (SharedCursor.Capture(MyInput.Static)) { cursorCapture = false; RecreateControls(false); } }
+            catch (Exception e) { cursorCapture = false; Plugin.LogThrottled("key binding failed: " + e.Message); RecreateControls(false); }
+            return;
+        }
         if (capturing == null) { base.HandleInput(receivedFocusInThisUpdate); return; }
         var input = MyInput.Static;
         if (input == null || receivedFocusInThisUpdate) return;

@@ -77,7 +77,7 @@ public static class MapHelp
 
         ("KEYS (DEFAULTS)",
             "Shift+M: map window, full map, off.   Ctrl+M: route plan.   Alt+M: pin the map.   Ctrl+Shift+M: steer round an asteroid.\n" +
-            "Ctrl+Alt+M: second screen.   F2 (hold): free the mouse on the map.   B: route panel to the other side (full map).\n" +
+            "Ctrl+Alt+M: second screen.   Ctrl+Alt (hold): mouse cursor.   B: route panel to the other side (full map).\n" +
             "Ctrl+Alt+/: the plugin settings list.\n" +
             "Change them on the Keys tab: click a key and press the new keys (Esc cancels, Backspace unbinds). A key shared with one of the game's controls shows (!)."),
 

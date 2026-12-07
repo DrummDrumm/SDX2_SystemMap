@@ -11,14 +11,58 @@ namespace SDX2_SystemMap;
 ///   "System Map: pin preview on/off" (picture-in-picture), "System Map: full map" and "System Map: stop autopilot".
 /// They run only on this client; the server just stores the toolbar slot. Registered each world load (the game
 /// clears terminal actions when a world closes).
+///
+/// Each set is added only after the game has made its own controls for that kind of block. Adding an action to a
+/// kind of block the game hasn't set up yet starts that kind's list, and the game then takes its own controls as
+/// made and never adds them: the thrusters lost their On/Off switch, override slider and every action that way
+/// (2026-12-06, after a sector change, when the actions were added before any ship had arrived).
 /// </summary>
 internal static class ToolbarActions
 {
     private const string Icon = @"Textures\GUI\Icons\Actions\Toggle.dds";
 
+    private static bool seatsWanted, drivesWanted;
+    private static double seatsSeen = -1, drivesSeen = -1;
+    /// <summary>How long the game's own controls have to have been there before ours are added (they are made in one go; this is slack).</summary>
+    private const double Settle = 1.0;
+
+    /// <summary>A world has started: the actions are wanted. They are added by <see cref="Update"/> once it is safe.</summary>
     public static void Register()
     {
         Forget();
+        seatsWanted = drivesWanted = true;
+        seatsSeen = drivesSeen = -1;
+    }
+
+    /// <summary>Every frame: adds each set of actions once the game's own controls for that kind of block exist.</summary>
+    public static void Update(double now)
+    {
+        if (!seatsWanted && !drivesWanted) return;
+        try
+        {
+            if (seatsWanted && Ready(Sandbox.Game.Gui.MyTerminalControlFactory.AreControlsCreated<Sandbox.Game.Entities.MyShipController>(), ref seatsSeen, now))
+            {
+                seatsWanted = false;
+                AddSeatActions();
+            }
+            if (drivesWanted && Ready(Sandbox.Game.Gui.MyTerminalControlFactory.AreControlsCreated<Sandbox.Game.Entities.MyThrust>(), ref drivesSeen, now))
+            {
+                drivesWanted = false;
+                AddDriveActions();
+            }
+        }
+        catch (Exception e) { seatsWanted = drivesWanted = false; Plugin.Log("toolbar actions not added: " + e.Message); }
+    }
+
+    private static bool Ready(bool made, ref double seen, double now)
+    {
+        if (!made) { seen = -1; return false; }
+        if (seen < 0) seen = now;
+        return now - seen >= Settle;
+    }
+
+    private static void AddSeatActions()
+    {
         try
         {
             var tc = MyAPIGateway.TerminalControls;
@@ -62,7 +106,16 @@ internal static class ToolbarActions
             clear.Action = b => SidePreview.Notify(SidePreview.ClearRoute()); // the route stays until cleared or flown
             clear.Writer = (b, sb) => sb.Append("Clear route");
             tc.AddAction<IMyShipController>(clear);
+        }
+        catch (Exception e) { Plugin.Log("toolbar actions not added: " + e.Message); }
+    }
 
+    private static void AddDriveActions()
+    {
+        try
+        {
+            var tc = MyAPIGateway.TerminalControls;
+            if (tc == null) return;
             // on drives (one, or a group): set the thrust override to the route's burn now
             var burn = tc.CreateAction<IMyThrust>("SDX2Map_MatchBurn");
             burn.Name = new StringBuilder("System Map: match route burn");
@@ -113,7 +166,7 @@ internal static class ToolbarActions
     }
 
     /// <summary>A world closing: the drives are gone.</summary>
-    public static void Forget() => held.Clear();
+    public static void Forget() { held.Clear(); seatsWanted = drivesWanted = false; }
 
     /// <summary>
     /// "System Map: match route burn" on a drive: its thrust override set to the burn guide's share (BURN at the plan's

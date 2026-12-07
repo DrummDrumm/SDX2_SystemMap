@@ -90,10 +90,10 @@ internal sealed class MapMouse
         if (newLeft) { downX = mx; downY = my; moved = false; }
         if (left && Math.Abs(mx - downX) + Math.Abs(my - downY) > ClickSlop) moved = true;
 
-        // height drags: a press on one of your waypoints (drag, or Shift+right-drag), a flip point or bend (bend the
-        // leg), or Shift+right on empty space (a new waypoint)
-        // Shift+right-drag on one of your waypoints (or the point in space you set as the destination) moves it across
-        // the plane instead
+        // height drags: a press on one of your waypoints (drag), a flip point or bend (bend the leg)
+        // Shift+right-drag always moves across the plane, level with where it started: one of your waypoints (or the
+        // point in space you set as the destination) is moved, and on the route or empty space a new waypoint is placed
+        // (up / down is the plain drag of a waypoint)
         if (hMode == 0 && newLeft && scene.Hovered is Pick hp && hp.Kind == "Your waypoint" && SidePreview.UserWaypoint(hp.Name, out var hb))
             { StartHeight(2, false, hp.Name, hb); hAuto = hPick = true; }
         else if (hMode == 0 && newLeft && scene.Hovered is Pick dp && dp.Kind == DestKind && SidePreview.OwnDestination(dp.Name))
@@ -104,8 +104,8 @@ internal sealed class MapMouse
         {
             if (scene.Hovered is Pick rp && rp.Kind == "Your waypoint" && SidePreview.UserWaypoint(rp.Name, out var rb)) StartHeight(2, true, rp.Name, rb, flat: true);
             else if (scene.Hovered is Pick rd && rd.Kind == DestKind && SidePreview.OwnDestination(rd.Name)) StartHeight(4, true, rd.Name, rd.Pos, flat: true);
-            else if (SidePreview.Path is RoutePath path && RouteClick.Place(scene.Cam, path.Points(), mx, my, 12 * scene.Unit, out var nb, out _)) StartHeight(1, true, null, nb);
-            else if (SidePreview.Path == null && !(scene.Hovered is Pick) && FirstPlace(scene, mx, my, out var fb)) StartHeight(1, true, null, fb);
+            else if (SidePreview.Path is RoutePath path && RouteClick.Place(scene.Cam, path.Points(), mx, my, 12 * scene.Unit, out var nb, out _)) StartHeight(1, true, null, nb, flat: true);
+            else if (SidePreview.Path == null && !(scene.Hovered is Pick) && FirstPlace(scene, mx, my, out var fb)) StartHeight(1, true, null, fb, flat: true);
         }
         if (hMode != 0)
         {

@@ -136,6 +136,8 @@ public sealed class SignatureInfo
     public string FloorWhat;
     /// <summary>Spectrum's own HUD figures for this ship now (strengths), or -1 when Spectrum isn't reachable.</summary>
     public double LiveAllRound = -1, LiveCone = -1;
+    /// <summary>The way the working fusion drives' exhaust points, in the world (zero with none): where the cone is seen from.</summary>
+    public V3 ExhaustDir;
 
     public double DriveStrength(double fraction) => Weight * DriveSignature.StrengthPerWeight * Math.Max(0, fraction);
     /// <summary>The all-round strength Spectrum's HUD will show while the drives run at this share of thrust.</summary>

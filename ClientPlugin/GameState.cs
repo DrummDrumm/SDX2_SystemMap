@@ -68,10 +68,11 @@ internal static class GameState
             s.Gps.Clear();
             gps.Clear();
             try { session.Gpss?.GetGpsList(session.LocalPlayerId, gps); } catch { }
-            // the stations you know are the station GPS points in your list (shown on the HUD or not)
+            // the stations you know: the station GPS points in your list (shown on the HUD or not), and the stations
+            // among the server's points of interest you have discovered (the ones in the N list)
             var known = new List<KeyValuePair<string, V3>>();
             foreach (var g in gps) if (SystemData.IsStationGps(g.Name)) known.Add(new KeyValuePair<string, V3>(g.Name, V(g.Coords)));
-            SystemData.SetKnownStations(known);
+            SystemData.SetKnownStations(known, PoiWatch.Stations(now, s.Pois));
             foreach (var g in gps)
             {
                 if (!g.ShowOnHud) continue;
@@ -102,6 +103,7 @@ internal static class GameState
     private static double ReadSignature(MyCubeGrid grid, SignatureInfo sig)
     {
         double w = 0, gw = 0, floor = 0;
+        var exhaust = VRageMath.Vector3D.Zero;
         string what = null;
         if (grid != null)
         {
@@ -115,6 +117,7 @@ internal static class GameState
                         var sub = t.BlockDefinition.Id.SubtypeName;
                         double k = DriveSignature.Weight(sub);
                         w += k; gw += k * DriveSignature.Gain(sub);
+                        if (k > 0) exhaust += t.WorldMatrix.Forward * k; // a thruster's Forward is the way its flame goes
                         continue;
                     }
                     if (!b.IsWorking) continue;
@@ -137,6 +140,7 @@ internal static class GameState
             catch (System.Exception e) { Plugin.LogThrottled("signature read failed: " + e.Message); }
         }
         sig.Weight = w; sig.Gain = w > 0 ? gw / w : 4; sig.Floor = floor; sig.FloorWhat = what;
+        sig.ExhaustDir = exhaust.LengthSquared() > 0.01 ? V(VRageMath.Vector3D.Normalize(exhaust)) : default;
         return w;
     }
 }

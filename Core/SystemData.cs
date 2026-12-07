@@ -205,8 +205,9 @@ public static class SystemData
     public const double GroundAbove = 8000;
 
     /// <summary>
-    /// The stations you know: none are built in. They come from your own GPS list (<see cref="SetKnownStations"/>), so
-    /// a station shows on the map, is routed round and is offered as a destination only once you have its GPS point.
+    /// The stations you know: none are built in. They come from your own GPS list and the server's points of interest
+    /// you have discovered (<see cref="SetKnownStations"/>), so a station shows on the map, is routed round and is
+    /// offered as a destination only once you have its GPS point or have found it.
     /// </summary>
     public static Station[] Stations { get; private set; } = new Station[0];
     private static string stationsKey = "";
@@ -231,8 +232,10 @@ public static class SystemData
     /// Sets the stations you know from your GPS points (name, position); the others are ignored. One within 5% of a
     /// world's radius of its ground (or inside it, or among its hills where they reach far higher:
     /// <see cref="World.TallHills"/>) is a ground facility. Null or empty forgets them all.
+    /// <paramref name="named"/>: stations known another way (the server's points of interest you have discovered), by
+    /// their own name; one within 20 km of a GPS station is that station and is left out.
     /// </summary>
-    public static void SetKnownStations(IEnumerable<KeyValuePair<string, V3>> gps)
+    public static void SetKnownStations(IEnumerable<KeyValuePair<string, V3>> gps, IEnumerable<KeyValuePair<string, V3>> named = null)
     {
         var list = new List<Station>();
         var sb = new System.Text.StringBuilder();
@@ -241,6 +244,17 @@ public static class SystemData
             {
                 if (!IsStationGps(g.Key, out var title) || list.Exists(x => x.Gps == g.Key.Trim())) continue;
                 var s = new Station { Gps = g.Key.Trim(), Name = title, Pos = g.Value };
+                foreach (var w in Worlds)
+                    if (!w.IsStar && !w.IsField && !w.IsObstacle && V3.Distance(s.Pos, w.Pos) < Math.Max(w.Radius * 1.05, w.TallHills)) { s.Above = GroundAbove; break; }
+                list.Add(s);
+                sb.Append(s.Gps).Append('|').Append(Math.Round(s.Pos.X)).Append(',').Append(Math.Round(s.Pos.Y)).Append(',').Append(Math.Round(s.Pos.Z)).Append(';');
+            }
+        if (named != null)
+            foreach (var g in named)
+            {
+                string name = (g.Key ?? "").Trim();
+                if (name.Length == 0 || list.Exists(x => x.Name == name || V3.Distance(x.Pos, g.Value) < 20e3)) continue;
+                var s = new Station { Gps = name, Name = name, Pos = g.Value };
                 foreach (var w in Worlds)
                     if (!w.IsStar && !w.IsField && !w.IsObstacle && V3.Distance(s.Pos, w.Pos) < Math.Max(w.Radius * 1.05, w.TallHills)) { s.Above = GroundAbove; break; }
                 list.Add(s);

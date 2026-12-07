@@ -50,13 +50,19 @@ internal static class FlipAndBurnLink
     {
         if (registered || MyAPIGateway.Utilities == null) return;
         registered = true;
-        MyAPIGateway.Utilities.RegisterMessageHandler(Channel, OnMessage);
-        MyAPIGateway.Utilities.SendModMessage(Channel, "init");
+        utilities = MyAPIGateway.Utilities;
+        utilities.RegisterMessageHandler(Channel, OnMessage);
+        utilities.SendModMessage(Channel, "init");
     }
+
+    // MyAPIGateway.Utilities is cleared when a world closes, but the object behind it lives on: unregister on the one
+    // the handler was registered on, or it stays there and the next world gets a second one
+    private static IMyUtilities utilities;
 
     public static void Unload()
     {
-        if (registered) try { MyAPIGateway.Utilities?.UnregisterMessageHandler(Channel, OnMessage); } catch { }
+        if (registered) try { utilities?.UnregisterMessageHandler(Channel, OnMessage); } catch { }
+        utilities = null;
         registered = false; ApiReady = false; found = false; nextSearch = 0;
         Array.Clear(scanners, 0, Slots); Array.Clear(scannerPlanets, 0, Slots); scannerFailed = false;
         getVelocity = null; isNavMenuOpen = null; setNavMenuOpen = null; setPoints = null;
@@ -124,6 +130,10 @@ internal static class FlipAndBurnLink
 
     private static object Hud => found ? sessionHud.GetValue(null) : null;
 
+    private static Type selType;
+    private static PropertyInfo selName, selPos;
+    private static FieldInfo selRing;
+
     /// <summary>The destination picked in F&amp;B's N list.</summary>
     public static bool TryGetSelection(out string name, out Vector3D pos)
     {
@@ -133,10 +143,16 @@ internal static class FlipAndBurnLink
             var sel = Hud == null ? null : hudSelection.GetValue(Hud);
             if (sel == null) return false;
             var t = sel.GetType();
-            name = t.GetProperty("Name", Any)?.GetValue(sel) as string ?? "Destination";
+            if (t != selType)
+            {
+                // looked up once per kind of destination, not every frame
+                selName = t.GetProperty("Name", Any); selRing = t.GetField("SelectedPosition", Any); selPos = t.GetProperty("Position", Any);
+                selType = t;
+            }
+            name = selName?.GetValue(sel) as string ?? "Destination";
             // an asteroid ring is picked at its point nearest the camera
-            var ring = t.GetField("SelectedPosition", Any)?.GetValue(sel) as Vector3D?;
-            pos = ring ?? (Vector3D)t.GetProperty("Position", Any).GetValue(sel);
+            var ring = selRing?.GetValue(sel) as Vector3D?;
+            pos = ring ?? (Vector3D)selPos.GetValue(sel);
             return true;
         }
         catch { return false; }
@@ -272,7 +288,7 @@ internal static class FlipAndBurnLink
         {
             if (MyAPIGateway.Gui?.ChatEntryVisible ?? false) return false;
             var s = Sandbox.Graphics.GUI.MyScreenManager.GetScreenWithFocus();
-            return s == null || s is Sandbox.Game.Gui.MyGuiScreenGamePlay || s is MapScreen
+            return s == null || s is Sandbox.Game.Gui.MyGuiScreenGamePlay || s is MapScreen || s.GetFriendlyName() == SharedCursor.Name
                 || s.State != Sandbox.Graphics.GUI.MyGuiScreenState.OPENED;
         }
         catch { return true; }

@@ -37,6 +37,44 @@ internal sealed class MapWindow : Form
     private volatile string display = "";
     private readonly bool ownScreen;
 
+    // Where it stands as a normal window, kept in the settings so it opens there again: "x,y,w,h,max".
+    private Rectangle normal;
+    private bool maximized;
+    private volatile string windowed = "";
+    public string Windowed => windowed;
+
+    private void TakeWindowed(string text)
+    {
+        var p = (text ?? "").Split(',');
+        if (p.Length < 4 || !int.TryParse(p[0], out int x) || !int.TryParse(p[1], out int y) || !int.TryParse(p[2], out int w) || !int.TryParse(p[3], out int h) || w < 100 || h < 80) return;
+        normal = new Rectangle(x, y, w, h); maximized = p.Length > 4 && p[4] == "1"; windowed = text;
+    }
+
+    /// <summary>The normal window's place on monitor area s: where it last stood if that is still on this monitor,
+    /// else its last size centred here (w x h the first time).</summary>
+    private Rectangle WindowedPlace(Rectangle s, int w, int h)
+    {
+        if (normal.Width > 0)
+        {
+            w = Math.Min(normal.Width, s.Width); h = Math.Min(normal.Height, s.Height);
+            var t = Rectangle.Intersect(normal, s);
+            if (t.Width >= 100 && t.Height >= 60) return new Rectangle(normal.X, normal.Y, w, h);
+        }
+        return new Rectangle(s.X + (s.Width - w) / 2, s.Y + (s.Height - h) / 2, w, h);
+    }
+
+    private void Keep()
+    {
+        try
+        {
+            if (filling || ownFull || WindowState == FormWindowState.Minimized) return;
+            maximized = WindowState == FormWindowState.Maximized;
+            if (!maximized) normal = Bounds;
+            if (normal.Width > 0) windowed = normal.X + "," + normal.Y + "," + normal.Width + "," + normal.Height + "," + (maximized ? "1" : "0");
+        }
+        catch { }
+    }
+
     /// <summary>The window's drawing area (px), for the game thread.</summary>
     public int ClientW => width;
     public int ClientH => height;
@@ -47,9 +85,10 @@ internal sealed class MapWindow : Form
     /// <summary>Shift held (read by the game thread for Shift+click with a mouse on this screen).</summary>
     public static bool ShiftHeld => (Control.ModifierKeys & Keys.Shift) != 0;
 
-    public MapWindow(Rectangle screen, bool ownScreen)
+    public MapWindow(Rectangle screen, bool ownScreen, string windowedAt = "")
     {
         this.screen = screen; this.ownScreen = ownScreen;
+        TakeWindowed(windowedAt);
         for (int i = 0; i < 3; i++) free.Enqueue(new DrawList());
         Text = "SDX2 System Map";
         BackColor = Color.Black;
@@ -68,12 +107,14 @@ internal sealed class MapWindow : Form
         filling = true;
         try
         {
-            if (full) { FormBorderStyle = FormBorderStyle.None; Bounds = Room(); }
+            if (full) { WindowState = FormWindowState.Normal; FormBorderStyle = FormBorderStyle.None; Bounds = Room(); }
             else
             {
                 FormBorderStyle = FormBorderStyle.Sizable;
                 int w = Math.Min(1280, screen.Width - 80), h = Math.Min(800, screen.Height - 80);
-                Bounds = new Rectangle(screen.X + (screen.Width - w) / 2, screen.Y + (screen.Height - h) / 2, w, h);
+                bool max = maximized;
+                Bounds = WindowedPlace(screen, w, h);
+                if (max) WindowState = FormWindowState.Maximized;
             }
         }
         finally { filling = false; }
@@ -91,6 +132,7 @@ internal sealed class MapWindow : Form
     {
         try
         {
+            Keep();
             if (filling || WindowState == FormWindowState.Minimized) return;
             var s = Screen.FromRectangle(Bounds);
             if (s.DeviceName == display) return;
@@ -246,7 +288,7 @@ internal sealed class MapWindow : Form
     }
 
     /// <summary>Starts a window on its own thread (its message loop); returns it once its handle exists, or null.</summary>
-    public static MapWindow Start(Rectangle screen, bool ownScreen)
+    public static MapWindow Start(Rectangle screen, bool ownScreen, string windowedAt = "")
     {
         MapWindow w = null;
         var made = new ManualResetEventSlim(); // not disposed: the window's thread may still set it
@@ -254,7 +296,7 @@ internal sealed class MapWindow : Form
         {
             try
             {
-                w = new MapWindow(screen, ownScreen);
+                w = new MapWindow(screen, ownScreen, windowedAt);
                 w.HandleCreated += (s, e) => made.Set();
                 w.Show();
                 made.Set();
