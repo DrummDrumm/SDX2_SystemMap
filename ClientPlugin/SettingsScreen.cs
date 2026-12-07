@@ -130,7 +130,7 @@ internal sealed class SettingsScreen : MyGuiScreenBase
     public override void RecreateControls(bool constructor)
     {
         base.RecreateControls(constructor);
-        preview = null; iconPreview = null;
+        preview = null; iconPreview = null; layoutPreview = null;
         capturing = null; captureButton = null;
         var s = Plugin.Settings;
         var caption = AddCaption("SDX2 System Map settings");
@@ -257,6 +257,19 @@ internal sealed class SettingsScreen : MyGuiScreenBase
                 s.DefaultGridKm = MapSettings.GridChoicesKm[i]; MapScene.DefaultGridKm = s.DefaultGridKm;
                 SidePreview.Reframe();
             });
+        Section("SCREEN LAYOUT");
+        {
+            // the screen in small: where the map's windows sit, and the other plugins' panels, so they can be kept apart
+            const string tip = "The screen in small. Filled: where the map's own windows sit (faint while not shown). Blue outlines: the HUD panels of the other Protogen Systems plugins that are loaded; each is moved in its own plugin's settings. Dashed: what only comes up for a while. Grey: the game's own HUD (in a world).";
+            float pw = 0.24f;
+            var full = MyGuiManager.GetFullscreenRectangle();
+            var unit = MyGuiManager.GetScreenSizeFromNormalizedSize(new Vector2(1, 1));
+            float ph = pw * full.Height / Math.Max(1f, full.Width) * (unit.X / Math.Max(1f, unit.Y));
+            layoutPreview = new Vector3(labelX + 0.01f, y - RowH * 0.3f, pw);
+            y += ph + RowH * 0.1f;
+            Label("Blue: other plugins.  Dashed: temporary.  Grey: game HUD.", tip);
+            y += RowH * 0.7f;
+        }
         EndColumn();
 
         Column(rightL, rightC, top);
@@ -482,6 +495,99 @@ internal sealed class SettingsScreen : MyGuiScreenBase
         EndColumn();
     }
 
+    /// <summary>Where the screen-layout picture goes on the Map page (screen-local normalized: left, top, width); null off it.</summary>
+    private Vector3? layoutPreview;
+    private readonly List<Box> layoutLabels = new List<Box>(); // the names written in the picture this frame
+
+    /// <summary>The screen in small with the map's own HUD areas filled and the other plugins' as blue outlines.</summary>
+    private void DrawLayout(Vector3 lv)
+    {
+        var tl = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(GetPosition() + new Vector2(lv.X, lv.Y));
+        var sz = MyGuiManager.GetScreenSizeFromNormalizedSize(new Vector2(lv.Z, 0));
+        var full = MyGuiManager.GetFullscreenRectangle();
+        float bw = sz.X, bh = bw * full.Height / Math.Max(1f, full.Width);
+        var c = previewCanvas;
+        var th = MapTheme.Current;
+        var screen = new Box(tl.X, tl.Y, bw, bh);
+        c.Rect(screen.X, screen.Y, bw, bh, MapColor.Rgb(0x05080C, 235));
+        LayoutFrame(screen, th.Dim, 1f, 0);
+        float px = Math.Max(9f, bh / 15f);
+        var blue = MapColor.Rgb(0x4FA8FF);
+        var others = HudAreas.Others();
+        layoutLabels.Clear();
+        // the game's own HUD first, in grey with no names; then the other plugins' panels, the map's own on top
+        foreach (var a in others)
+            if (a.Item1 == HudAreasVanilla.Owner) LayoutArea(screen, a.Item3, null, MapColor.Rgb(0x8A9099), a.Item4, false, a.Item6, px);
+        foreach (var a in others)
+            if (a.Item1 != HudAreasVanilla.Owner && a.Item3.Z * a.Item3.W <= 0.9f) // (not what fills the screen: it is only up when the rest is covered anyway)
+                LayoutArea(screen, a.Item3, a.Item1 + ": " + a.Item2, blue, a.Item4, false, a.Item6, px);
+        // the map's own at full strength whether up or not: with this window open nothing of it is drawn, and these
+        // are what is being placed here
+        foreach (var a in HudAreas.Temporary()) LayoutArea(screen, a.Item2, a.Item1, th.Accent, true, false, true, px);
+        foreach (var a in HudAreas.Mine()) LayoutArea(screen, a.Item2, a.Item1, th.Accent, true, true, false, px);
+    }
+
+    /// <summary>One area in the picture. dashed: something that only comes up for a while (never filled).</summary>
+    private void LayoutArea(Box screen, Vector4 r, string name, MapColor col, bool shown, bool fill, bool dashed, float px)
+    {
+        // kept inside the picture, whatever a plugin reports
+        float x0 = Math.Max(0, Math.Min(1, r.X)), y0 = Math.Max(0, Math.Min(1, r.Y));
+        float x1 = Math.Max(x0, Math.Min(1, r.X + r.Z)), y1 = Math.Max(y0, Math.Min(1, r.Y + r.W));
+        var b = new Box(screen.X + x0 * screen.W, screen.Y + y0 * screen.H, Math.Max(2f, (x1 - x0) * screen.W), Math.Max(2f, (y1 - y0) * screen.H));
+        // hidden ones a step fainter, still easy to read (from the main menu everything is hidden)
+        float k = shown ? 0.87f : 0.6f, kText = shown ? 0.95f : 0.73f;
+        if (fill && !dashed) previewCanvas.Rect(b.X, b.Y, b.W, b.H, col.WithAlpha(0.22f * k));
+        LayoutFrame(b, col.WithAlpha(k), Math.Max(1f, px / 9f), dashed ? Math.Max(3f, px * 0.45f) : 0);
+        if (string.IsNullOrEmpty(name)) return;
+        // the name starts in its box and is cut short at the picture's edge (not pushed over the boxes to its left);
+        // two names never share a place
+        float tx = Math.Max(screen.X + 2, Math.Min(b.X + 3, screen.Right - px * 4)), avail = screen.Right - 2 - tx;
+        float tw = previewCanvas.TextWidth(name, px);
+        while (tw > avail && name.Length > 3)
+        {
+            name = name.Substring(0, name.Length - 3).TrimEnd() + "..";
+            tw = previewCanvas.TextWidth(name, px);
+        }
+        // at the box's top left; if a name is there already, its bottom left; if there too, no name (the outline stays)
+        float lh = px * 1.15f, ty = Math.Min(b.Y + 2, screen.Bottom - lh);
+        if (LabelClash(tx, ty, tw, lh))
+        {
+            ty = Math.Max(screen.Y + 2, Math.Min(b.Bottom - lh - 1, screen.Bottom - lh));
+            if (LabelClash(tx, ty, tw, lh)) return;
+        }
+        layoutLabels.Add(new Box(tx, ty, tw, lh));
+        previewCanvas.Text(name, tx, ty, px, col.WithAlpha(kText));
+    }
+
+    private bool LabelClash(float x, float y, float w, float h)
+    {
+        foreach (var l in layoutLabels)
+            if (x < l.Right && x + w > l.X && y < l.Bottom && y + h > l.Y) return true;
+        return false;
+    }
+
+    /// <summary>A frame t thick; dash > 0: in dashes that long with gaps as long.</summary>
+    private void LayoutFrame(Box b, MapColor col, float t, float dash = 0)
+    {
+        var c = previewCanvas;
+        if (dash <= 0)
+        {
+            c.Rect(b.X, b.Y, b.W, t, col); c.Rect(b.X, b.Bottom - t, b.W, t, col);
+            c.Rect(b.X, b.Y, t, b.H, col); c.Rect(b.Right - t, b.Y, t, b.H, col);
+            return;
+        }
+        for (float x = 0; x < b.W; x += dash * 2)
+        {
+            float len = Math.Min(dash, b.W - x);
+            c.Rect(b.X + x, b.Y, len, t, col); c.Rect(b.X + x, b.Bottom - t, len, t, col);
+        }
+        for (float yy = 0; yy < b.H; yy += dash * 2)
+        {
+            float len = Math.Min(dash, b.H - yy);
+            c.Rect(b.X, b.Y + yy, t, len, col); c.Rect(b.Right - t, b.Y + yy, t, len, col);
+        }
+    }
+
     /// <summary>Where the ship icon's picture goes on the Look page (screen-local normalized: left, top, width, height); null off it.</summary>
     private Vector4? iconPreview;
     private readonly MapScene iconScene = new MapScene();
@@ -502,6 +608,11 @@ internal sealed class SettingsScreen : MyGuiScreenBase
                     true, null, true, standIn: true);
             }
             catch (Exception e) { preview = null; Plugin.LogThrottled("destination view preview failed: " + e.Message); }
+        }
+        if (layoutPreview is Vector3 lv)
+        {
+            try { DrawLayout(lv); }
+            catch (Exception e) { layoutPreview = null; Plugin.LogThrottled("screen layout preview failed: " + e.Message); }
         }
         if (iconPreview is Vector4 iv)
         {

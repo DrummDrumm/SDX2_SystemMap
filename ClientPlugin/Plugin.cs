@@ -95,6 +95,7 @@ public class Plugin : IPlugin
             DestinationView.Init();
         }
         catch (Exception e) { Log("patching failed, the map won't draw: " + e); }
+        HudAreas.Load();
     }
 
     public void Update()
@@ -123,6 +124,7 @@ public class Plugin : IPlugin
     {
         try { SecondScreen.Reset(); } catch { }
         try { DestinationView.Dispose(); } catch { }
+        HudAreas.Unload();
         try { harmony?.UnpatchAll(Id); } catch { }
     }
 
