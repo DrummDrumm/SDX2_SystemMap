@@ -44,6 +44,7 @@ internal static class WorldGate
             Plugin.Log("Flip and Burn's scripts found: the map is on");
         }
         if (!begun) Begin();
+        ToolbarActions.Update(now);
         return true;
     }
 

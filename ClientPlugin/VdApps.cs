@@ -50,7 +50,10 @@ internal static class VdApps
         try
         {
             api = new VirtualDisplaysApi();
-            api.Load(() => { api.AddApps(Name, _ => WorldGate.Active ? apps : none, Draw); api.SetAppWheel(Name, Wheel); });
+            api.Load(() =>
+            {
+                api.AddApps(Name, _ => WorldGate.Active ? apps : none, Draw); api.SetAppWheel(Name, Wheel);
+            });
         }
         catch (Exception e) { Plugin.LogThrottled("Virtual Displays link failed: " + e.Message); api = null; }
     }
@@ -71,9 +74,9 @@ internal static class VdApps
         canvas.PushClip(box.X, box.Y, box.W, box.H);
         try
         {
-            if (!WorldGate.Active) Note(box, "SYSTEM MAP", "Not an SDX2 world");
-            else if (PlayGuard.Blocked && !PlayGuard.ViewOnly) Note(box, "SYSTEM MAP", "Paused");
-            else if (info) Info(box);
+            if (!WorldGate.Active) Note(canvas, box, "SYSTEM MAP", "Not an SDX2 world");
+            else if (PlayGuard.Blocked && !PlayGuard.ViewOnly) Note(canvas, box, "SYSTEM MAP", "Paused");
+            else if (info) Info(canvas, box);
             else Map(box, slot, key, route);
         }
         catch (Exception e) { Plugin.LogThrottled("virtual screen draw failed: " + e.Message); }
@@ -91,7 +94,7 @@ internal static class VdApps
         return true;
     }
 
-    private static void Note(Box b, string title, string msg)
+    internal static void Note(IMapCanvas canvas, Box b, string title, string msg)
     {
         var th = MapTheme.Current;
         float px = Math.Max(10, b.H / 12);
@@ -138,7 +141,7 @@ internal static class VdApps
     }
 
     /// <summary>The route card: title, then label / value rows.</summary>
-    private static void Info(Box b)
+    internal static void Info(IMapCanvas canvas, Box b)
     {
         var th = MapTheme.Current;
         var snap = SidePreview.Snap;
@@ -186,6 +189,7 @@ internal static class VdApps
             y += rowH;
         }
     }
+
 
     private static string Litres(double l)
     {
