@@ -122,7 +122,7 @@ double time, routeMax = 50000, startedAt, thrustCap = 1, brakeCap = 1;
 const double DampenBelow = 50;
 int turnTicks; // runs in a row with turn input (a lone mouse jump, as when a menu opens, isn't a takeover)
 // the pilot's hands on a route: when the input began (-1: none) and was last seen; held TakeoverAfter s, it pauses
-double handStart = -1, lastInput, takeoverAfter = 5;
+double handStart = -1, lastInput, takeoverAfter = 5, noDrv = -1;
 const double InputGap = 0.5; // s without input that still counts as one go (between key taps)
 const double QuietFor = 1.5; // after a takeover: s without input before it pauses and asks (the manoeuvre is done)
 bool handHeld; string handWhy = ""; // the input has become a takeover (held TakeoverAfter s, or dampeners on), and why
@@ -337,7 +337,7 @@ void ReadSettings(string cd)
 bool Blocks()
 {
     controllers.Clear(); gyros.Clear(); thrusters.Clear(); drives.Clear(); tanks.Clear();
-    // the drives' water: SDX2's water tanks, and the vanilla hydrogen tanks it fills with water
+    // the drives' water: SDX2's water tanks and vanilla hydrogen tanks
     GridTerminalSystem.GetBlocksOfType(tanks, b => b.IsSameConstructAs(Me) && b.IsFunctional && (b.BlockDefinition.SubtypeId.Contains("Water") || b.BlockDefinition.SubtypeId.Contains("Hydrogen")));
     GridTerminalSystem.GetBlocksOfType(controllers, b => b.IsSameConstructAs(Me) && b.IsFunctional && b.CanControlShip);
     GridTerminalSystem.GetBlocksOfType(gyros, b => b.IsSameConstructAs(Me) && b.IsFunctional);
@@ -356,8 +356,7 @@ bool Blocks()
     if (sum.Count == 0) { msg = "No thrusters"; return false; }
     var best = Base6Directions.Direction.Forward; double bestThrust = -1;
     foreach (var kv in sum) if (kv.Value > bestThrust) { bestThrust = kv.Value; best = kv.Key; }
-    // with fusion drives, only they push the ship along (RCS stays free for turning and the dampeners);
-    // without any, every thruster pushing the strongest way helps
+    // fusion drives alone push the ship (RCS stays free); with none, every thruster the strongest way
     foreach (var t in thrusters)
         if (t.Orientation.Forward == best && (!anyDrive || t.BlockDefinition.SubtypeId.StartsWith("sdx_drive"))) drives.Add(t);
         else if (anyDrive && t.Orientation.Forward == best && t.ThrustOverridePercentage > 0) t.ThrustOverridePercentage = 0f; // left by an older version
@@ -696,7 +695,14 @@ void Fly()
     var g = c.GetNaturalGravity();
     double mass = c.CalculateShipMass().PhysicalMass, thrust = 0;
     foreach (var t in drives) if (t.IsWorking) thrust += t.MaxEffectiveThrust;
-    if (mass <= 0 || thrust <= 0) { Release("error", "No working drives", true); return; }
+    if (mass <= 0 || thrust <= 0)
+    {
+        // the drives can be off just after a sector change
+        if (noDrv < 0) noDrv = time;
+        if (time - noDrv < 20) { Blocks(); msg = "Waiting for the drives"; return; }
+        Release("error", "No working drives", true); return;
+    }
+    noDrv = -1;
     double aFull = thrust / mass; // the route panel's caps are shares of this (burn, brake)
     // low water (a route only; LowWater=0 turns it off): every 2 s, what the tanks hold against what stopping from this
     // speed burns. Down to that with a little over, it brakes to rest now, while it still can
@@ -821,7 +827,7 @@ void Fly()
 
     // stuck under Flip and Burn's turn clamp: kick it (Settings.Unstick)
     last.W = settings.Unstick(last.W, c.GetShipVelocities().AngularVelocity, drive, drives[0].WorldMatrix.Up);
-    // every axis tried twice and still dead still: no gyro override can turn it at this speed (a pilot's own turn input can)
+    // every axis tried twice, still dead: no gyro override can turn it at this speed
     if (settings.Stuck == 15) { msg = "Not turning: gyros too weak for Flip and Burn's turn clamp. Add gyros, or turn it by hand"; Log(msg, true); }
     if (settings.Kicking && settings.Stuck == 3) Log("stuck: asked " + last.W.Length().ToString("0.00") + " rad/s, not turning; kick " + "RUL"[settings.Kicks % 3], true);
 
@@ -878,7 +884,7 @@ void Sample(IMyShipController c, Vector3D v, Vector3D drive, float thr)
         + " obs=" + settings.Observed.ToString("0.000") + " acc=" + settings.Accel.ToString("0.000") + " up=" + settings.AccelUp.ToString("0.000") + " left=" + settings.AccelLeft.ToString("0.000") + " fast=" + "L-U"[settings.FastAxis() + 1] + " stuck=" + settings.Stuck + " ms=" + Runtime.LastRunTimeMs.ToString("0.00"), true);
 }
 
-/// <summary>Adds a line (clock time first, to match the game log) and, if <paramref name="write"/>, saves the log to Custom Data.</summary>
+/// <summary>Adds a log line (clock time first); if write, saves the log to Custom Data.</summary>
 void Log(string line, bool write)
 {
     if (!logOn) return;
@@ -1115,7 +1121,7 @@ public static class Nav
         }
     }
 
-    /// <summary>Throttle as written to the drives: whole percent, rounded down so it never goes over a burn or brake cap.</summary>
+    /// <summary>Throttle as written to the drives: whole percent, rounded down (never over a cap).</summary>
     public static float Throttle(double t) { return (float)(Math.Floor(MathHelper.Clamp(t, 0, 1) * 100 + 1e-6) / 100); }
     /// <summary>A gyro rate as written to the gyros: to 0.01 rad/s.</summary>
     public static float Rate(double w) { return (float)(Math.Round(w * 100) / 100); }
@@ -1504,7 +1510,7 @@ public static class Nav
         return Math.Min(cap, Math.Min(Math.Sqrt(2 * acc * tol) / sh, Math.Sqrt(acc * room / sh)));
     }
 
-    /// <summary>Seconds to swing the drives from braking to the turn's push (90 degrees less half the turn), plus a second.</summary>
+    /// <summary>Seconds to swing the drives from braking to the turn's push, plus a second.</summary>
     static double TurnLag(double sh, Settings s) { return (Math.PI / 2 - Math.Asin(Math.Min(1, sh))) / s.FlipRate + 1; }
 
     /// <summary>Share of the thrust a bend may take sideways (the plugin plans with the same).</summary>
