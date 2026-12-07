@@ -30,7 +30,7 @@ internal static class GravityWatch
     public static void Reset()
     {
         nextScan = 0; nextWells = 0; warnedRoute = warnedSoon = null; wasIn = false;
-        foreach (var w in SystemData.Worlds) { w.Well = w.SurfaceG = w.Falloff = w.Hills = w.Atmosphere = 0; } // another session may have other planets
+        WorldStore.Restore(); // the table's numbers, then what the game said about each world when it was last loaded
     }
 
     private const double WellsInterval = 10;
@@ -38,11 +38,12 @@ internal static class GravityWatch
 
     /// <summary>
     /// Each loaded planet's or moon's gravity well edge (the game's own limit, where it falls to 0.05 g) onto the
-    /// world it is, so a route to that world stops outside it (<see cref="RouteExport.WellStop"/>).
+    /// world it is, so a route to that world stops outside it (<see cref="RouteExport.WellStop"/>). Its centre and
+    /// radius too, as the game has them; all of it is stored (<see cref="WorldStore"/>) and used from then on.
     /// </summary>
     private static void ReadWells()
     {
-        bool changed = false;
+        bool changed = false, store = false;
         try
         {
             foreach (var planet in MyPlanets.GetPlanets())
@@ -51,26 +52,38 @@ internal static class GravityWatch
                 var pos = new V3(c.X, c.Y, c.Z);
                 var gravity = planet.Components.Get<MyGravityProviderComponent>();
                 if (gravity == null) continue;
-                foreach (var w in SystemData.Worlds)
-                    if (!w.IsObstacle && !w.IsStar && V3.Distance(w.Pos, pos) < w.Radius * 0.5)
+                for (int i = 0; i < SystemData.Worlds.Length; i++)
+                {
+                    var w = SystemData.Worlds[i];
+                    if (!w.IsObstacle && !w.IsStar && V3.Distance(WorldStore.TablePos[i], pos) < WorldStore.TableRadius[i] * 0.5)
                     {
                         double was = w.Well, now = gravity.GravityLimit;
                         w.Well = now;
                         if (Math.Abs(now - was) > 1000) changed = true;
+                        if (Math.Abs(now - was) > 1) store = true;
+                        // where the game has it, and how big
+                        double radius = planet.AverageRadius;
+                        if (WorldStore.Plausible(i, pos, radius) && (V3.Distance(w.Pos, pos) > 1 || Math.Abs(w.Radius - radius) > 1))
+                        {
+                            if (V3.Distance(w.Pos, pos) > 100 || Math.Abs(w.Radius - radius) > 100) changed = true;
+                            w.Pos = pos; w.Radius = radius; store = true;
+                        }
                         // its gravity by the game's formula (for how low the ship can safely go), and its atmosphere
                         if (gravity is IMySphericalNaturalGravityComponent sph)
                         {
                             double g = sph.Intensity * 9.81;
-                            if (Math.Abs(g - w.SurfaceG) > 0.01 || Math.Abs(sph.MaxRadius - w.Hills) > 100) changed = true;
+                            if (Math.Abs(g - w.SurfaceG) > 0.01 || Math.Abs(sph.MaxRadius - w.Hills) > 100) changed = store = true;
                             w.SurfaceG = g; w.Falloff = sph.Falloff; w.Hills = sph.MaxRadius;
                         }
                         double atmo = planet.HasAtmosphere ? planet.AtmosphereRadius : 0;
-                        if (Math.Abs(atmo - w.Atmosphere) > 100) changed = true;
+                        if (Math.Abs(atmo - w.Atmosphere) > 100) changed = store = true;
                         w.Atmosphere = atmo;
                     }
+                }
             }
         }
         catch (Exception e) { Plugin.LogThrottled("gravity wells: " + e.Message); }
+        if (store) WorldStore.Save();
         // routes go round worlds just outside their wells: a route planned before a well was known is planned again
         // (not while the autopilot flies it: that one changes only when you re-plan)
         if (changed && SidePreview.Path != null && !AutopilotLink.Engaged(Plugin.Now)) SidePreview.Replan();
