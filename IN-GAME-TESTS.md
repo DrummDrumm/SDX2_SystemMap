@@ -282,3 +282,10 @@ Recompile the programmable block first.
 - [ ] Fly a route with the tanks nearly empty (ENGAGE ANYWAY at the pop-up). While it burns, the autopilot flips and brakes to rest by itself and says "Low water: N left, about what stopping from X burns. Braking to a stop"; it ends at rest with the dampeners on and a little water left, not coasting dry at speed.
 - [ ] Fly a route with plenty of water: no low-water brake at any point, and it arrives as before.
 - [ ] `LowWater=0` in `[SDX2 Autopilot Config]`: the brake is off.
+
+## Shared mouse cursor (added 2026-11-28)
+
+- [ ] Hold Ctrl+Alt with the side map or route panel up: the cursor appears, the ship doesn't turn, the window drags and zooms. Let go: back to flying.
+- [ ] The same with Flip and Burn's autopilot flying: it keeps flying while the cursor is up.
+- [ ] Full map: the buttons in the title bar (GRID to THEME) don't overlap the title or the sector name, light when on and do what their keys do.
+- [ ] Bind a side mouse button on the Keys tab and repeat the first check.

@@ -11,7 +11,7 @@ namespace SDX2_SystemMap;
 /// The full-screen interactive map (Shift+M). Drag: orbit. Right-drag: pan. Wheel: zoom. Click a world, station or
 /// GPS: focus the view on it. Shift+click: make it Flip and Burn's destination (or a waypoint while ADD WAYPOINT is
 /// on), and the autopilot controls open on the left as under the N list: AUTOPILOT (route panel) / MANUAL.
-/// Shift+right-click: add / remove a waypoint; Shift+right-drag: add one above or below the plane (tilt the view);
+/// Shift+right-click: add / remove a waypoint; Shift+right-drag: add one, dragged across the plane;
 /// drag one of your waypoints: up / down raises or lowers it, sideways moves it along X or Z; Shift+right-drag: anywhere across the plane.
 /// S: follow your ship (toggle). F: frame the route. H: whole system. C: copy the flip point as a GPS. N: back to F&amp;B's list.
 /// A: autopilot (confirm in the N list, or stop it while it flies). R: re-plan detours from here. V: detours on/off.
@@ -98,7 +98,7 @@ internal sealed class MapScreen : MyGuiScreenBase
                 + "ROUTE|RT set destination" + s + "LT add / remove waypoint or detour" + s + "Start route plan" + s + "D-pad buttons" + s + "A press" + s + "LB + Select N list" + s + "RB+LB + Y re-plan" + s + "RB+LB + X clear route" + "\n"
                 + "MAP|B back" + s + "RB + Select close" + s + "Grid, orbits, labels, theme and the rest: keyboard";
             return "VIEW|Drag orbit" + s + "Right-drag pan" + s + "Wheel zoom" + s + "Click focus" + s + "S follow ship: " + On(follow) + s + "U turn with ship: " + On(Plugin.Settings.FollowHeading) + s + "F frame route" + s + "H whole system" + "\n"
-                + "ROUTE|Shift+click set destination" + s + "Shift+right-click add / remove waypoint or detour" + s + "Shift+right-drag add above / below" + s + "Drag waypoint: up / down (Y) or sideways (X, Z)" + s + "Shift+right-drag waypoint: across" + s + "Right-click destination or Del: clear route" + s + "Drag flip point: bend leg" + s + "Shift+right-click bend: straighten" + s +"A route plan" + s + "N list" + s + "R re-plan" + s + "V detours: " + On(Plugin.Settings.AvoidBodies) + s + "C copy flip GPS" + "\n"
+                + "ROUTE|Shift+click set destination" + s + "Shift+right-click add / remove waypoint or detour" + s + "Shift+right-drag add waypoint across" + s + "Drag waypoint: up / down (Y) or sideways (X, Z)" + s + "Shift+right-drag waypoint: across" + s + "Right-click destination or Del: clear route" + s + "Drag flip point: bend leg" + s + "Shift+right-click bend: straighten" + s +"A route plan" + s + "N list" + s + "R re-plan" + s + "V detours: " + On(Plugin.Settings.AvoidBodies) + s + "C copy flip GPS" + "\n"
                 + "SHOW|G grid: " + On(o.Grid) + s + "O orbits: " + On(o.Orbits) + s + "X sectors: " + On(o.Sectors) + s + "T stations: " + On(o.Stations) + s + "P GPS: " + On(o.Gps) + s + "L labels: " + On(o.Labels) + s + "J moons: " + On(o.Moons) + s + "Y ship routes: " + On(o.Routes) + s + "E copy route share code" + s + "I import share code (Shift+I: clear shared)" + s + "K theme: " + MapTheme.Current.Name + s + "Q pin corner" + (Binds.PanelSide.IsNone ? "" : s + Binds.PanelSide.Display + " panel side") + s + "Esc back" + (Binds.Map.IsNone ? "" : s + Binds.Map.Display + " off");
         }
     }
@@ -157,7 +157,7 @@ internal sealed class MapScreen : MyGuiScreenBase
 
         var m = MyGuiManager.GetScreenCoordinateFromNormalizedCoordinate(MyGuiManager.MouseCursorPosition);
         bool left = input.IsLeftMousePressed();
-        bool overPanel = controls.W > 0 && controls.Contains(m.X, m.Y);
+        bool overPanel = controls.W > 0 && controls.Contains(m.X, m.Y) || !padMode && showStrip.Contains(m.X, m.Y);
         if (input.IsNewLeftMousePressed()) panelGrab = overPanel;
         if (overPanel || panelGrab)
         {
@@ -272,6 +272,53 @@ internal sealed class MapScreen : MyGuiScreenBase
         }
     }
 
+    /// <summary>The show toggles' and theme's buttons (the mouse's; the controller doesn't step through them).</summary>
+    private readonly PanelUi showUi = new PanelUi();
+    private Box showStrip;
+
+    private void ShowStrip(Box box, float mx, float my, IMyInput input)
+    {
+        if (input == null) { showStrip = default; return; }
+        bool focus = HasFocus && !padMode;
+        showUi.Input(canvas, mx, my, focus && input.IsLeftMousePressed(), focus && input.IsNewLeftMousePressed(), focus && input.IsNewLeftMouseReleased());
+        var o = scene.Opt;
+        var items = new (string Text, bool On, Action Click)[]
+        {
+            ("GRID", o.Grid, () => o.Grid = !o.Grid),
+            ("ORBITS", o.Orbits, () => o.Orbits = !o.Orbits),
+            ("SECTORS", o.Sectors, () => o.Sectors = !o.Sectors),
+            ("STATIONS", o.Stations, () => o.Stations = !o.Stations),
+            ("GPS", o.Gps, () => o.Gps = !o.Gps),
+            ("LABELS", o.Labels, () => o.Labels = !o.Labels),
+            ("MOONS", o.Moons, () => o.Moons = !o.Moons),
+            ("ROUTES", o.Routes, () => o.Routes = !o.Routes),
+            ("CONE", o.Cone, () => o.Cone = !o.Cone),
+            ("DETOURS", Plugin.Settings.AvoidBodies, () =>
+            {
+                Plugin.Settings.AvoidBodies = !Plugin.Settings.AvoidBodies;
+                SidePreview.Replan();
+                Toast(Plugin.Settings.AvoidBodies ? "Detours: on" : "Detours: off (straight line)");
+            }),
+            ("FOLLOW", follow, ToggleFollow),
+            ("TURN", Plugin.Settings.FollowHeading, ToggleTurn),
+            ("FRAME", false, () => { follow = false; scene.FrameDefault(false); }),
+            ("SYSTEM", false, () => { follow = false; scene.Cam.FlyTo(V3.Zero, 6e7); }),
+            ("THEME", false, () => Toast(NextTheme())),
+        };
+        // in the title bar, between the title and the sector
+        float h = box.H * 0.024f, px = h * 0.52f, gap = h * 0.12f, width = -gap;
+        foreach (var b in items) width += canvas.TextWidth(b.Text, px) + h * 0.7f + gap;
+        float x = box.X + (box.W - width) / 2, y = box.Y + box.H * 0.004f;
+        showStrip = new Box(x, y, width, h);
+        var accent = MapColor.Rgb(0x4FC3F7);
+        foreach (var b in items)
+        {
+            float w = canvas.TextWidth(b.Text, px) + h * 0.7f;
+            if (showUi.Button(new Box(x, y, w, h), b.Text, px, accent, b.On)) b.Click();
+            x += w + gap;
+        }
+    }
+
     private void Toast(string text) { toast = text; toastUntil = Plugin.Now + 4; }
 
     public override bool Draw()
@@ -292,6 +339,7 @@ internal sealed class MapScreen : MyGuiScreenBase
             // the controller's cursor points at the map instead of the mouse while the controller is in use
             float hx = padMode ? padX : m.X, hy = padMode ? padY : m.Y;
             bool overPanel = controls.W > 0 && controls.Contains(hx, hy) || !padMode && panelGrab;
+            overPanel |= !padMode && showStrip.Contains(hx, hy);
             scene.MouseX = overPanel ? float.NaN : hx; scene.MouseY = overPanel ? float.NaN : hy;
             scene.Help = Help;
             var input = MyInput.Static;
@@ -311,6 +359,7 @@ internal sealed class MapScreen : MyGuiScreenBase
                 controls = MapControls.Draw(ui, scene, box, card, now, out bool closeMap);
                 if (closeMap) { CloseScreen(); return base.Draw(); }
             }
+            ShowStrip(box, m.X, m.Y, input);
             if (padMode) DrawPadCursor(Math.Max(14f, full.Height / 50f));
             if (toast != null && now < toastUntil)
             {

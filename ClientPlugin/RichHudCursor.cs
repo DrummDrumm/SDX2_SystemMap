@@ -17,7 +17,6 @@ internal static class RichHudCursor
     private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
     private const string Texture = "Textures\\GUI\\MouseCursor.dds";
     private static PropertyInfo cursorProp, drawProp;
-    private static MethodInfo enableTemp;
     private static bool found;
     private static double nextSearch;
 
@@ -54,26 +53,13 @@ internal static class RichHudCursor
                 var prop = main?.GetProperty("Cursor", Any);
                 if (prop == null || !prop.GetGetMethod(true).IsStatic) continue;
                 cursorProp = prop; drawProp = null; found = true;
-                enableTemp = main.GetMethod("EnableCursorTemp", Any, null, Type.EmptyTypes, null);
                 return;
             }
         }
         catch (Exception e) { Plugin.LogThrottled("Rich HUD search failed: " + e.Message); }
     }
 
-    public static void Reset() { found = false; cursorProp = drawProp = null; enableTemp = null; nextSearch = 0; }
-
-    /// <summary>
-    /// Shows Rich HUD's cursor for this frame (call it every frame while wanted). Rich HUD then takes the mouse off the
-    /// ship (no turning, so the autopilot isn't overridden) and the map takes it. False if Rich HUD isn't loaded.
-    /// </summary>
-    public static bool Request()
-    {
-        if (!found) Search();
-        if (!found || enableTemp == null) return false;
-        try { enableTemp.Invoke(null, null); return true; }
-        catch (Exception e) { Plugin.LogThrottled("Rich HUD cursor request failed: " + e.Message); enableTemp = null; return false; }
-    }
+    public static void Reset() { found = false; cursorProp = drawProp = null; nextSearch = 0; }
 
     /// <summary>A mouse cursor at (x, y) screen pixels, drawn over the map (the game's arrow, its tip at the point).</summary>
     public static void Draw(float x, float y, float screenH)

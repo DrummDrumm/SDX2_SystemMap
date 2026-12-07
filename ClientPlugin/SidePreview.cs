@@ -305,36 +305,67 @@ internal static class SidePreview
         HoldCursor(now);
         // F&B's search box takes no typing while the mouse is over the map, so the map's keys work there
         cursorFree = InGame && (navOpen || holding || RichHudCursor.Shown);
+        ClaimCursor(now);
         FlipAndBurnLink.BlockSearch(navOpen && OverMap());
         if (Visible && cursorFree) { HandleMouse(); if (navOpen) MapKeys(); }
         else mouse.Reset(scene);
         if (pendingAsk != null && InGame) { var a = pendingAsk; pendingAsk = null; a(); }
     }
 
-    private static double noRichHudNote;
-    private static bool holding; // the free-mouse key is held (and Rich HUD has its cursor up)
+    private static bool holding; // the shared mouse cursor is up
+
+    private const string CursorOwner = "ProtogenSystemMap";
+    private static bool claimHeld; // this plugin holds the shared cursor's claim
+    private static bool clicksOurs = true; // the mouse buttons and wheel are ours to act on this frame
+    private static double hudDrawnAt; // when the HUD panels were last drawn (their boxes are from then)
 
     /// <summary>
-    /// The free-mouse key (F2), held: Rich HUD's cursor comes up and takes the mouse off the ship, so you can use the map
-    /// while the autopilot flies without turning the ship (which would take the controls from it).
+    /// What is drawn on the HUD lies over the Virtual Displays screens, so while the shared cursor is over the side map
+    /// or one of our panels (or a drag of ours is going) this plugin holds the cursor's claim: the screen underneath then
+    /// leaves the click alone. Where another plugin's panel holds it, our clicks wait. Let go as the cursor leaves.
+    /// </summary>
+    private static void ClaimCursor(double now)
+    {
+        bool want = false;
+        if (cursorFree && SharedCursor.IsUp)
+        {
+            Mouse(out float mx, out float my);
+            want = mouse.Busy || followPress || ui.Dragging != null || OverMap() || Visible && !PipHidden && followBox.Contains(mx, my);
+            if (!want && now - hudDrawnAt < 0.25)
+            {
+                want = panelBox.Contains(mx, my);
+                if (!want) foreach (var item in ui.Drawn) if (item.Box.Contains(mx, my)) { want = true; break; }
+            }
+        }
+        if (want) { claimHeld = SharedCursor.Claim(CursorOwner); clicksOurs = claimHeld; return; }
+        if (claimHeld) SharedCursor.Release(CursorOwner);
+        claimHeld = false;
+        clicksOurs = true;
+    }
+
+    /// <summary>
+    /// The mouse key all the Protogen plugins share (Ctrl+Alt unless changed), held: a cursor comes up and takes the mouse
+    /// off the ship, so you can use the map while the autopilot flies without turning the ship (which would take the
+    /// controls from it).
     /// </summary>
     private static void HoldCursor(double now)
     {
-        holding = false;
-        if (!KeysFree() || !Binds.Cursor.Held()) return;
-        if (RichHudCursor.Request()) { holding = true; return; }
-        if (now >= noRichHudNote) { Notify("Free mouse needs the Rich HUD Master mod (not in this world).", false); noRichHudNote = now + 10; }
+        // with the N list or another Rich HUD menu open the mouse is free already
+        bool wanted = KeysFree() && !navOpen && !RichHudCursor.Shown && (Visible && !PipHidden || routePanel || AutopilotLink.Engaged(now));
+        holding = SharedCursor.Offer(wanted);
     }
 
     /// <summary>The mouse cursor is free on the game screen: F&amp;B's N list or another Rich HUD menu is open.</summary>
     private static bool cursorFree;
 
     /// <summary>The game screen has focus (no menu, terminal or pop-up over it).</summary>
-    private static bool InGame => MyScreenManager.GetScreenWithFocus() is MyGuiScreenGamePlay;
+    private static bool InGame => GameOrCursor();
+
+    private static bool GameOrCursor() => MyScreenManager.GetScreenWithFocus() is MyGuiScreenGamePlay || SharedCursor.IsUp;
 
     /// <summary>Our keys fire only on the plain game screen, with chat and F&amp;B's search box closed.</summary>
     public static bool KeysFree() =>
-        MyScreenManager.GetScreenWithFocus() is MyGuiScreenGamePlay
+        GameOrCursor()
         && !(MyAPIGateway.Gui?.ChatEntryVisible ?? false)
         && !FlipAndBurnLink.IsSearching();
 
@@ -392,7 +423,8 @@ internal static class SidePreview
     {
         var sb = new System.Text.StringBuilder("KEYS|");
         void Add(KeyCombo b, string what) { if (b.IsNone) return; if (sb.Length > 5) sb.Append(MapScene.Sep); sb.Append(b.Display).Append(' ').Append(what); }
-        Add(Binds.Map, "map, full map, off"); Add(Binds.Autopilot, "route plan"); Add(Binds.Pin, "pin"); Add(Binds.Cursor, "(hold) free mouse");
+        Add(Binds.Map, "map, full map, off"); Add(Binds.Autopilot, "route plan"); Add(Binds.Pin, "pin");
+        sb.Append(MapScene.Sep).Append(SharedCursor.Binding).Append(" (hold) mouse");
         return sb.ToString();
     }
 
@@ -1493,9 +1525,9 @@ internal static class SidePreview
     {
         var input = MyInput.Static;
         Mouse(out float mx, out float my);
-        bool over = OverMap();
+        bool over = OverMap() && clicksOurs; // (not while another plugin's panel has the shared cursor)
         mouse.Handle(scene, input, mx, my, over || mouse.Busy);
-        bool onFollow = Visible && followBox.Contains(mx, my);
+        bool onFollow = Visible && clicksOurs && followBox.Contains(mx, my);
         if (input.IsNewLeftMousePressed()) followPress = onFollow;
         if (input.IsNewLeftMouseReleased())
         {
@@ -1517,7 +1549,7 @@ internal static class SidePreview
             + "SHOW|These work with the cursor over the map" + s + "Grid, orbits, labels, theme and the rest: keyboard" + "\n"
             + keys;
         return "VIEW|Drag orbit" + s + "Right-drag pan" + s + "Wheel zoom" + s + "Click focus" + s + "Middle-click re-frame" + s + "S follow ship" + s + "U turn with ship: " + On(Plugin.Settings.FollowHeading) + s + "F frame route" + s + "H whole system\n"
-            + "ROUTE|Shift+click set destination" + s + "Shift+right-click add / remove waypoint or detour" + s + "Shift+right-drag add above / below" + s + "Drag waypoint: up / down (Y) or sideways (X, Z)" + s + "Shift+right-drag waypoint: across" + s + "Right-click destination or Del: clear route" + s + "Drag flip point: bend leg" + s + "Shift+right-click bend: straighten" + s + "A route plan" + s + "R re-plan" + s + "V detours: " + On(Plugin.Settings.AvoidBodies) + s + "C copy flip GPS\n"
+            + "ROUTE|Shift+click set destination" + s + "Shift+right-click add / remove waypoint or detour" + s + "Shift+right-drag add waypoint across" + s + "Drag waypoint: up / down (Y) or sideways (X, Z)" + s + "Shift+right-drag waypoint: across" + s + "Right-click destination or Del: clear route" + s + "Drag flip point: bend leg" + s + "Shift+right-click bend: straighten" + s + "A route plan" + s + "R re-plan" + s + "V detours: " + On(Plugin.Settings.AvoidBodies) + s + "C copy flip GPS\n"
             + "SHOW|G grid: " + On(o.Grid) + s + "O orbits: " + On(o.Orbits) + s + "X sectors: " + On(o.Sectors) + s + "T stations: " + On(o.Stations) + s + "P GPS: " + On(o.Gps) + s + "L labels: " + On(o.Labels) + s + "J moons: " + On(o.Moons) + s + "Y ship routes: " + On(o.Routes) + s + "E copy route share code" + s + "I import share code (Shift+I: clear shared)" + s + "K theme: " + MapTheme.Current.Name + s + "Keys work with the mouse over the map\n"
             + keys;
     }
@@ -1586,8 +1618,9 @@ internal static class SidePreview
         if (MapScreen.IsOpen || OutOfCockpit || !InGame) return;
         if (PlayGuard.Blocked && !PlayGuard.ViewOnly) return; // AFK: everything is still shown, read-only (no keys, mouse, prompts or writes)
         panelBox = default;
+        hudDrawnAt = now;
         DrawAll(now, dt);
-        if (!cursorFree || !(RichHudCursor.Shown || holding)) return;
+        if (!cursorFree || !RichHudCursor.Shown) return; // the shared cursor is the game's own, drawn on top already
         Mouse(out float cx, out float cy);
         if ((Visible && !PipHidden && GivenUp == null && WindowBox().Contains(cx, cy)) || panelBox.Contains(cx, cy))
             RichHudCursor.Draw(cx, cy, MyGuiManager.GetFullscreenRectangle().Height);
@@ -1718,7 +1751,8 @@ internal static class SidePreview
         var input = MyInput.Static;
         float mx = float.NaN, my = float.NaN;
         if (cursorFree) Mouse(out mx, out my);
-        ui.Input(canvas, mx, my, cursorFree && input.IsLeftMousePressed(), cursorFree && input.IsNewLeftMousePressed(), cursorFree && input.IsNewLeftMouseReleased());
+        bool click = cursorFree && clicksOurs;
+        ui.Input(canvas, mx, my, click && input.IsLeftMousePressed(), click && input.IsNewLeftMousePressed(), click && input.IsNewLeftMouseReleased());
         var padMove = GamePad.Take();
         ui.PadActive = padCaptured;
         ui.Pad(padCaptured ? padMove : PanelUi.PadDir.None, padCaptured && GamePad.ADown);
@@ -1772,6 +1806,12 @@ internal static class SidePreview
             if (reframe) { scene.FrameDefault(true); reframe = false; }
             bool follow = Plugin.Settings.PreviewFollow;
             if (follow && Snap.HasShip) { scene.Cam.GoalTarget = Snap.ShipPos; scene.Cam.Target = Snap.ShipPos; }
+            if (pip && follow && Snap.HasShip && Plugin.Settings.PipSpeedZoom)
+            {
+                // zoom by speed; a new goal only once it is 8% off, so small speed changes don't keep the view creeping
+                double want = MapScene.SpeedViewDistance(Snap.ShipVel.Length);
+                if (Math.Abs(want - scene.Cam.GoalDistance) > scene.Cam.GoalDistance * 0.08) scene.Cam.GoalDistance = want;
+            }
             if (follow && Snap.HasShip && Plugin.Settings.FollowHeading) previewHeading.Update(scene.Cam, Snap.ShipVel, Snap.ShipFwd, dt);
             scene.Cam.Tick(dt);
             string keys = KeysHelp();
