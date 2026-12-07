@@ -13,7 +13,7 @@ from scratch.
   listed and routed to only once its GPS point, `region.place.STN`, is in your own GPS list): burn, flip and brake points, detours round planets and asteroid
   fields, sector borders, ETA and water use.
 - **Where you see it:** a map window beside the N list, a full-screen map, a pinned corner view, a camera picture of
-  the destination, and optionally a second monitor (with touch).
+  the destination, optionally a second monitor (with touch), and the Virtual Displays plugin's cockpit screens.
 - **Flying the route:** by hand, with HUD markers that show where to point the nose and when to flip; or with the
   optional autopilot script in a programmable block on your own ship, which the plugin hands the route to through the
   block's Custom Data.
@@ -72,7 +72,7 @@ no keys, no map, no toolbar actions, no speed-dial fix. Only its settings window
    | B | back |
 
    The show toggles (grid, orbits, labels and so on), the theme and dragging a waypoint stay on the keyboard and
-   mouse.
+   mouse (the toggles and the theme are buttons in the title bar).
 
    **Controller in the Route Plan** (the N list with the map window beside it). The same buttons work on the map
    window while the cursor is over it, and its key help switches the same way. The cursor there is the N list's own
@@ -157,9 +157,23 @@ name, so two ships with the same name share their settings and a renamed ship st
 **Terminal GPS tab:** **Send to route planner**, beside **Copy to clipboard**, makes the selected GPS the route's
 destination (as Shift+click on it in the full map).
 
+**Virtual Displays' screens:** with the **Protogen Systems - Virtual Displays** plugin loaded, its in-cockpit screens
+get three apps: *MAP - System map* (the map round your ship, following it, with your route), *MAP - Route* (the whole
+route from above, north up, like the *System Map: route* LCD script) and *MAP - Route info* (destination, distance,
+time, top speed, flip point, water needed against water aboard, and the autopilot's state). They only show what the map
+already knows, say *Not an SDX2 world* outside SDX2 and *Paused* in admin mode. Without Virtual Displays nothing changes.
+
+**Mouse.** Hold **Ctrl+Alt** while flying for a mouse cursor: it takes the mouse off the ship, so you can drag, zoom and
+click the map window (as below, with Shift+click and the rest) and the HUD's buttons without turning the ship or taking
+the controls from the autopilot; let go to return. The keyboard doesn't fly the ship while it's up. The held key is
+shared by all the Protogen Systems plugins and can be changed on the Keys tab (*Mouse cursor*), also to a side mouse
+button; it is kept in `%AppData%\SpaceEngineers\Storage\ProtogenCursor.cfg`. With Flip and Burn's N list open the
+mouse is free already. In the **full map** the show toggles, detours, follow ship, turn with ship, frame route, whole
+system and theme are also buttons in its title bar.
+
 Everything is kept in `%AppData%\SpaceEngineers\Storage\SDX2_SystemMap.ini` (the set for all ships; each ship's own is a file of the same form in `Storage\SDX2_SystemMap_Ships`):
 - `KeyMap` (`Shift+M`), `KeyAutopilot` (`Ctrl+M`), `KeyPin` (`Alt+M`), `KeySteer` (`Ctrl+Shift+M`), `KeySettings`
-  (`Ctrl+Alt+OemQuestion`, which is Ctrl+Alt+/; it opens Pulsar's "Configure a plugin" list, where you pick the map, and closing the map's settings goes back to that list), `KeyCursor` (`F2`, held; extra Ctrl/Shift/Alt are fine): Ctrl/Shift/Alt plus a game key name, a side mouse button (`Mouse 4` / `Mouse 5`, stored as
+  (`Ctrl+Alt+OemQuestion`, which is Ctrl+Alt+/; it opens Pulsar's "Configure a plugin" list, where you pick the map, and closing the map's settings goes back to that list): Ctrl/Shift/Alt plus a game key name, a side mouse button (`Mouse 4` / `Mouse 5`, stored as
   `ExtraButton1` / `ExtraButton2`), or `None`. A key fires only with
   exactly its modifiers. In the window, click a key and press the new keys (Esc or controller B cancels, Backspace unbinds); a combo
   already in use moves over and the other action is unbound. If the keys are also one of the game's controls
