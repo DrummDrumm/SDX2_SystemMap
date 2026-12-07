@@ -1360,6 +1360,69 @@ internal static class SidePreview
     }
     private static bool wasPip;
 
+    /// <summary>
+    /// Where the map draws on the HUD, for the other plugins' settings previews (<see cref="SDX2_SystemMap.HudAreas"/>):
+    /// name, x / y / width / height as fractions of the display, and whether it is drawn right now. The map's windows
+    /// are listed where the settings put them even while hidden. temporary: what only comes up for a while instead
+    /// (the destination view, the route panel, the autopilot's lines, the burn guide), each where it was last drawn.
+    /// </summary>
+    public static void HudAreas(List<VRage.MyTuple<string, VRageMath.Vector4, bool>> list, bool temporary)
+    {
+        var full = MyGuiManager.GetFullscreenRectangle();
+        float w = full.Width, h = full.Height;
+        if (w <= 0 || h <= 0) return;
+        var s = Plugin.Settings;
+        bool drawn = Plugin.Now - hudDrawnAt < 0.5;
+        if (!temporary)
+        {
+            bool mapUp = drawn && Visible && !PipHidden && GivenUp == null;
+            if (s.Pip || InPip) AddArea(list, "Pinned map", SideLayout.Pip(w, h, s.PipSize, s.PipCorner), mapUp && InPip, w, h);
+            AddArea(list, "Map window (N list)", SideLayout.Box(w, h, s.PreviewSize, s.PreviewLeft, scene.Strip), mapUp && !InPip, w, h);
+            return;
+        }
+        var dest = DestinationView.Shown;
+        if (s.DestView)
+            AddArea(list, "Destination view", dest.W > 0 ? dest : DestView.Window(w, h, s.DestViewSize, s.DestViewCorner, s.PipCorner, PipOnScreen), dest.W > 0, w, h);
+        AddArea(list, "Route panel", lastRouteBox, drawn && routeUp, w, h);
+        AddArea(list, "Autopilot status", lastStatusBox, drawn && statusUp, w, h);
+        AddArea(list, "Burn guide", lastTabBox, drawn && tabUp, w, h);
+    }
+
+    // where the parts that come and go were last drawn (zero until first seen), and whether they were up in the last frame
+    private static Box lastRouteBox, lastStatusBox, lastTabBox;
+    private static bool routeUp, statusUp, tabUp;
+
+    /// <summary>After each HUD draw: remembers where the route panel, the autopilot's lines and the burn guide's tab are.</summary>
+    private static void RememberAreas()
+    {
+        routeUp = panelBox.W > 0;
+        if (routeUp) lastRouteBox = panelBox;
+        var tab = BurnGuide.LastTab;
+        var dest = DestinationView.Shown;
+        var full = MyGuiManager.GetFullscreenRectangle();
+        var s = Plugin.Settings;
+        var pip = SideLayout.Pip(full.Width, full.Height, s.PipSize, s.PipCorner);
+        var side = SideLayout.Box(full.Width, full.Height, s.PreviewSize, s.PreviewLeft, scene.Strip);
+        tabUp = false;
+        float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue;
+        foreach (var b in KeepClear)
+        {
+            if (b.W <= 0) continue;
+            if (tab.W > 0 && SameBox(b, tab)) { tabUp = true; lastTabBox = tab; continue; }
+            if (SameBox(b, dest) || SameBox(b, pip) || SameBox(b, side) || GivenUp is Box g && SameBox(b, g)) continue;
+            x0 = Math.Min(x0, b.X); y0 = Math.Min(y0, b.Y); x1 = Math.Max(x1, b.Right); y1 = Math.Max(y1, b.Bottom);
+        }
+        statusUp = x1 > x0;
+        if (statusUp) lastStatusBox = new Box(x0, y0, x1 - x0, y1 - y0);
+    }
+
+    private static bool SameBox(Box a, Box b) => Math.Abs(a.X - b.X) < 0.5f && Math.Abs(a.Y - b.Y) < 0.5f && Math.Abs(a.W - b.W) < 0.5f && Math.Abs(a.H - b.H) < 0.5f;
+
+    private static void AddArea(List<VRage.MyTuple<string, VRageMath.Vector4, bool>> list, string name, Box b, bool visible, float w, float h)
+    {
+        if (b.W > 0 && b.H > 0) list.Add(VRage.MyTuple.Create(name, new VRageMath.Vector4(b.X / w, b.Y / h, b.W / w, b.H / h), visible));
+    }
+
     private static Box WindowBox()
     {
         var full = MyGuiManager.GetFullscreenRectangle();
@@ -1620,6 +1683,7 @@ internal static class SidePreview
         panelBox = default;
         hudDrawnAt = now;
         DrawAll(now, dt);
+        RememberAreas();
         if (!cursorFree || !RichHudCursor.Shown) return; // the shared cursor is the game's own, drawn on top already
         Mouse(out float cx, out float cy);
         if ((Visible && !PipHidden && GivenUp == null && WindowBox().Contains(cx, cy)) || panelBox.Contains(cx, cy))
